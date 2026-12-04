@@ -1,0 +1,50 @@
+{
+  "name": "stagecraft-studio",
+  "version": "1.0.0",
+  "description": "Open-source cinematic 3D mockup, spring-camera video (WebCodecs MP4/WebM), and zero-JS animated SVG studio in your browser & CLI.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "stagecraft": "./cli/stagecraft.mjs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "cli": "node ./cli/stagecraft.mjs"
+  },
+  "keywords": [
+    "screen-studio",
+    "rotato",
+    "mockup",
+    "animated-svg",
+    "webcodecs",
+    "motion-design",
+    "product-launch",
+    "github-readme",
+    "3d-showcase",
+    "video-generator"
+  ],
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "mp4-muxer": "^5.1.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "webm-muxer": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0",
+    "playwright": "^1.51.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}
