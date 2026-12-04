@@ -39,6 +39,12 @@ function parseXml(text: string) {
   return xml;
 }
 
+function cssFrames(svg: Document, name: string) {
+  const css = svg.querySelector('style')?.textContent ?? '';
+  const frames = css.split(`@keyframes ${name}{`)[1]?.split('}}')[0] ?? '';
+  return [...(frames + '}').matchAll(/([\d.]+)%\{([^}]+)\}/g)].map(([, percent, declaration]) => [Number(percent), declaration] as const);
+}
+
 describe('animated SVG', () => {
   it('emits standalone XML, local references, embedded raster data and sampled animation', async () => {
     const doc = scene();
@@ -46,13 +52,16 @@ describe('animated SVG', () => {
     const svg = parseXml(result.svgText);
     expect(svg.documentElement.namespaceURI).toBe('http://www.w3.org/2000/svg');
     expect(svg.querySelector('title')?.textContent).toBe(doc.title);
-    expect(svg.querySelector('script, foreignObject')).toBeNull();
+    expect(svg.querySelector('script, foreignObject, iframe, object, embed, link')).toBeNull();
     expect(result.svgText.replace('xmlns="http://www.w3.org/2000/svg"', '')).not.toMatch(/https?:\/\//i);
+    expect(result.svgText).not.toMatch(/javascript:|@import|matrix3d\(|perspective\(/i);
+    expect([...svg.querySelectorAll('*')].flatMap(node => node.getAttributeNames()).filter(name => /^on/i.test(name))).toEqual([]);
     for (const node of svg.querySelectorAll('[href]')) {
       const href = node.getAttribute('href')!;
       if (href.startsWith('#')) expect(svg.getElementById(href.slice(1))).toBeTruthy();
-      else expect(href).toMatch(/^data:image\//);
+      else expect(href).toMatch(/^data:image\/(?:png|jpe?g|webp|gif|avif|bmp|x-icon);base64,/i);
     }
+    for (const [, id] of result.svgText.matchAll(/url\(#([\w-]+)\)/g)) expect(svg.getElementById(id)).toBeTruthy();
     for (const name of ['camera', 'cursor', 'ripple', 'hook1type', 'hook2bar', 'wipe3area']) {
       expect(svg.querySelector('style')?.textContent).toContain('@keyframes ' + name);
     }
@@ -61,6 +70,102 @@ describe('animated SVG', () => {
     expect(svg.querySelector('circle.ripple')).toBeTruthy();
     expect(result).toMatchObject({ width: 720, height: 360, byteLength: new TextEncoder().encode(result.svgText).length });
     expect(result.blob.type).toBe('image/svg+xml');
+  });
+
+  it('lights the studio, mirrors the display and animates the machined iPhone hardware with the orbit', async () => {
+    const doc = scene();
+    doc.deviceFrame = 'iphone-pro';
+    doc.cameraTrack.push({
+      ...doc.cameraTrack[0], id: 'orbit', timeSec: doc.durationSec, rotateXDeg: -11, rotateYDeg: -24,
+    });
+    const svg = parseXml((await exportSceneAnimatedSvg(doc)).svgText);
+    expect(svg.querySelector('.studio-key-beam')?.getAttribute('filter')).toBe('url(#sc-beam-blur)');
+    expect(svg.getElementById('sc-cobalt')).toBeTruthy();
+    expect(svg.querySelector('.studio-floor')?.getAttribute('fill')).toBe('url(#sc-floor)');
+    expect(svg.querySelectorAll('.studio-bokeh > animateTransform')).toHaveLength(5);
+    expect(svg.querySelectorAll('.studio-bokeh > animate')).toHaveLength(5);
+    for (const id of ['sc-beam-blur', 'sc-screen-spill', 'sc-mirror-blur', 'sc-rim-bloom', 'sc-wipe-bloom']) {
+      expect(svg.getElementById(id)?.firstElementChild?.localName).toBe('feGaussianBlur');
+    }
+    expect(svg.querySelector('.screen-spill-halo')?.getAttribute('filter')).toBe('url(#sc-screen-spill)');
+    expect(svg.querySelector('.floor-mirror')?.getAttribute('filter')).toBe('url(#sc-mirror-blur)');
+    expect(svg.querySelector('.floor-mirror [mask] use')?.getAttribute('href')).toBe('#sc-display');
+    expect(svg.getElementById('sc-floor-fade-mask')?.firstElementChild?.getAttribute('fill')).toBe('url(#sc-floor-fade)');
+    const mirrorMatrix = cssFrames(svg, 'sc-floor-reflection')[0][1].match(/matrix\(([^)]+)\)/)![1].split(',').map(Number);
+    expect(mirrorMatrix[3]).toBeLessThan(0);
+    expect(svg.querySelectorAll('.device-sidewall')).toHaveLength(4);
+    expect(svg.querySelectorAll('.sc-button-volume rect')).toHaveLength(3);
+    expect(svg.querySelectorAll('.sc-button-power rect')).toHaveLength(1);
+    expect(svg.querySelector('.dynamic-island .camera-lens-ring')).toBeTruthy();
+    expect(svg.querySelector('#sc-display .sc-glass-sweep')?.getAttribute('fill')).toBe('url(#sc-fresnel)');
+    expect(svg.getElementById('sc-fresnel')?.children.length).toBeGreaterThan(5);
+    for (const name of ['sc-depth-back', 'sc-depth-wall', 'sc-depth-cut', 'sc-depth-chamfer', 'sc-rim-glint', 'sc-glass-sweep']) {
+      const frames = cssFrames(svg, name);
+      expect(frames.at(-1)?.[1]).not.toBe(frames[0]?.[1]);
+      expect(frames.map(([percent]) => percent)).toContain(2.0833);
+    }
+    expect(svg.querySelectorAll('.frosted-card[filter="url(#sc-card-shadow)"]')).toHaveLength(4);
+    expect(svg.querySelectorAll('.card-specular[stroke-width="1"]')).toHaveLength(4);
+    expect(svg.getElementById('sc-card-shadow')?.firstElementChild?.localName).toBe('feDropShadow');
+    expect(svg.getElementById('sc-cursor-shadow')?.firstElementChild?.localName).toBe('feDropShadow');
+    expect(svg.querySelectorAll('.wipe-laser rect')).toHaveLength(3);
+    expect(svg.querySelectorAll('.sc-click-origin circle')).toHaveLength(2);
+  });
+
+  it('samples 48 camera intervals by default and prunes the interior of constant runs', async () => {
+    const doc = scene();
+    doc.durationSec = 1;
+    doc.cursorTrack = [];
+    doc.overlayTrack = [];
+    const staticSvg = parseXml((await exportSceneAnimatedSvg(doc)).svgText);
+    expect(cssFrames(staticSvg, 'camera').map(([percent]) => percent)).toEqual([0, 100]);
+    doc.cameraTrack.push({ ...doc.cameraTrack[0], id: 'end', timeSec: 1, rotateYDeg: -27, zoom: 1.4 });
+    const movingSvg = parseXml((await exportSceneAnimatedSvg(doc)).svgText);
+    expect(cssFrames(movingSvg, 'camera').map(([percent]) => percent)).toEqual(
+      Array.from({ length: 49 }, (_, i) => Number((i * 100 / 48).toFixed(4))),
+    );
+    const coarseSvg = parseXml((await exportSceneAnimatedSvg(doc, { keyframeSteps: 4 })).svgText);
+    expect(cssFrames(coarseSvg, 'camera').map(([percent]) => percent)).toEqual([0, 25, 50, 75, 100]);
+  });
+
+  it.each([
+    ['saas-analytics', ['Meridian OS', 'Jun 24 · $14,820 · +24.8%', 'View report ↗'], ['.chart-tooltip', '.revenue-curve', '.kpi-sparkline']],
+    ['fintech-mobile', ['Folio Reserve', '$24,864.80', 'Stripe', '+$2,480', 'Polar', '+$1,140', 'GitHub', '+$620'], ['.titanium-card', '.card-guilloche', '.emv-chip', '.nfc-icon', '.cash-flow-curve', '.home-indicator']],
+    ['ai-search', ['Aperture AI', 'AI synthesis', '1  Revenue review', 'SOURCE DOCUMENTS'], ['.ai-synthesis']],
+    ['commerce-checkout', ['MAISON ORME', 'The Arco Lamp', 'Pay with Apple Pay'], ['.architectural-lamp', '.lamp-spotlight']],
+    ['benchmark-before', ['Relay', '2,480 ms', '⚠  High latency'], ['.latency-curve', '.waterfall-bars']],
+    ['benchmark-after', ['Relay', '38 ms', '●  65× faster'], ['.latency-curve', '.waterfall-bars']],
+  ] as const)('exports the %s screen inline with full-bleed color and fitted artwork', async (theme, labels, selectors) => {
+    const doc = scene();
+    doc.slides[0].proceduralTheme = theme;
+    doc.overlayTrack = [];
+    if (theme === 'fintech-mobile') doc.deviceFrame = 'iphone-pro';
+    const svg = parseXml((await exportSceneAnimatedSvg(doc)).svgText);
+    const screen = svg.getElementById('slide0')!;
+    expect(screen.querySelector('svg')?.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+    expect(screen.querySelector('.screen-full-bleed')?.getAttribute('width')).toBe(screen.querySelector('svg')?.getAttribute('width'));
+    expect(screen.querySelector('.screen-full-bleed')?.getAttribute('height')).toBe(screen.querySelector('svg')?.getAttribute('height'));
+    expect(screen.querySelector('image')).toBeNull();
+    for (const selector of selectors) expect(screen.querySelector(selector)).toBeTruthy();
+    const text = [...screen.querySelectorAll('text')];
+    for (const expected of labels) expect(text.map(node => node.textContent)).toContain(expected);
+    if (theme === 'fintech-mobile') {
+      const balance = text.find(node => node.textContent === '$24,864.80');
+      expect(Number(balance?.getAttribute('font-size'))).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it('keeps paint servers scoped when both Relay slides share a wipe', async () => {
+    const doc = scene();
+    doc.slides[0].proceduralTheme = 'benchmark-before';
+    doc.slides[1] = { ...doc.slides[0], id: 'next', proceduralTheme: 'benchmark-after' };
+    const svg = parseXml((await exportSceneAnimatedSvg(doc)).svgText);
+    const ids = [...svg.querySelectorAll('[id]')].map(node => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ['slide0', 'slide1']) {
+      const slide = svg.getElementById(id)!;
+      expect(slide.querySelector('.latency-curve path')?.getAttribute('fill')).toBe(`url(#${id}-chart-fill)`);
+    }
   });
 
   it('treats labels, colors and external image inputs as data', async () => {

@@ -17,7 +17,7 @@
 <p align="center">
   <img src="./assets/hero-keynote.svg" alt="Stagecraft 무JS 애니메이션 SVG 히어로" width="100%" />
   <br />
-  <sub>▲ <strong>GIF가 아닙니다.</strong> Stagecraft CLI로 생성한 <strong>약 20 KB 순수 CSS/SVG 애니메이션</strong>으로, 자바스크립트 없이 GitHub 마크다운 안에서 레티나 화질로 부드럽게 재생됩니다.</sub>
+  <sub>▲ <strong>GIF가 아닙니다.</strong> Stagecraft CLI로 생성한 <strong>약 68 KB 순수 CSS/SVG 애니메이션</strong>으로, 광학 글래스 반사·스튜디오 라이팅·보케까지 자바스크립트 없이 GitHub 마크다운 안에서 레티나 화질로 부드럽게 재생됩니다.</sub>
 </p>
 
 ---

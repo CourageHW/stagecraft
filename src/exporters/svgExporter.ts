@@ -15,7 +15,7 @@ function sampleTimeline(doc: SceneDocument, steps: number): Sample[] {
   for (const frame of doc.cameraTrack) add(frame.timeSec);
   for (const frame of doc.cursorTrack) {
     add(frame.timeSec);
-    if (frame.clicked) [0.016, 0.08, 0.24, 0.4, 0.55].forEach(dt => add(frame.timeSec + dt));
+    if (frame.clicked) [-0.001, 0.016, 0.08, 0.24, 0.4, 0.48].forEach(dt => add(frame.timeSec + dt));
   }
   for (const item of doc.overlayTrack) {
     [item.startSec - 0.001, item.startSec, item.startSec + 0.08, item.startSec + 0.2, item.endSec - 0.12, item.endSec, item.endSec + 0.001].forEach(add);
@@ -39,7 +39,65 @@ function cameraMatrix(projection: Projection, camera: EvaluatedCameraState) {
   const focus = projection.normalizedScreenToCanvas(camera.focusX, camera.focusY);
   const tx = focus.x - a * screenW * camera.focusX - c * screenH * camera.focusY;
   const ty = focus.y - b * screenW * camera.focusX - d * screenH * camera.focusY;
-  return `transform:matrix(${[a, b, c, d, tx, ty].map(n).join(',')})`;
+  return [a, b, c, d, tx, ty] as const;
+}
+
+type Affine = ReturnType<typeof cameraMatrix>;
+
+const matrixStyle = (values: Affine) => `transform:matrix(${values.map(n).join(',')})`;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+function hardware(doc: SceneDocument, projections: Projection[], matrices: Affine[], samples: Sample[], animate: Animate) {
+  const { screenX: border, screenY: top, screenW: w, screenH: h, radius, thickness, unit } = projections[0].layout;
+  if (!thickness) return { depth: '', glint: '' };
+  // Convert the projected front-to-back vector into the affine face's local coordinates.
+  const offsets = projections.map((projection, i) => {
+    const [a, b, c, d] = matrices[i];
+    const { width, height } = projection.layout;
+    const front = projection.projectDevice(width / 2, height / 2);
+    const back = projection.projectDevice(width / 2, height / 2, -thickness * 1.85);
+    const x = back.x - front.x, y = back.y - front.y;
+    const det = a * d - b * c;
+    return Math.abs(det) < 1e-9 ? { x: 0, y: 0 } : {
+      x: Math.max(-thickness * 3, Math.min(thickness * 3, (d * x - c * y) / det)),
+      y: Math.max(-thickness * 3, Math.min(thickness * 3, (a * y - b * x) / det)),
+    };
+  });
+  const width = w + 2 * border, height = h + top + border;
+  const layers = [
+    ['sc-depth-back', 1, 'sc-titanium-dark'],
+    ['sc-depth-wall', .69, 'sc-titanium'],
+    ['sc-depth-cut', .34, 'sc-titanium-bright'],
+    ['sc-depth-chamfer', .13, 'sc-titanium-dark'],
+  ] as const;
+  let depth = layers.map(([name, amount, gradient]) => {
+    animate(name, offsets.map(({ x, y }) => `transform:translate(${n(x * amount)}px,${n(y * amount)}px)`));
+    return rect(-border, -top, width, height, radius, `url(#${gradient})`,
+      `class="device-sidewall ${name}" stroke="#090c12" stroke-opacity=".52" stroke-width="${n(unit * .38)}"`);
+  }).join('');
+  if (doc.deviceFrame === 'iphone-pro') {
+    depth += (['volume', 'power'] as const).map((side, i) => {
+      const direction = i ? 1 : -1;
+      const name = `sc-button-${side}`;
+      animate(name, offsets.map(({ x, y }) =>
+        `opacity:${n(clamp01(direction * x / (unit * 1.9)))};transform:translate(${n(x * .72)}px,${n(y * .72)}px)`));
+      const left = i ? w + border - unit * 1.9 : -border - unit * 2.5;
+      const buttons = i ? [[.216, 62]] : [[.133, 25], [.186, 42], [.251, 42]];
+      return `<g class="side-buttons ${name}">` + buttons.map(([pos, length]) =>
+        rect(left, h * pos, 4.4 * unit, length * unit, 1.8 * unit, 'url(#sc-titanium-bright)',
+          `stroke="#242a33" stroke-width="${n(unit * .58)}"`) +
+        `<path d="M${n(left + unit)} ${n(h * pos + 2 * unit)}v${n((length - 4) * unit)}" stroke="#f3e5d3" stroke-opacity=".77" stroke-width="${n(unit * .62)}"/>`).join('') + '</g>';
+    }).join('');
+  }
+  const perimeter = 2 * (width + height - 4 * radius) + 2 * Math.PI * radius;
+  animate('sc-rim-glint', samples.map(({ state: { camera } }) =>
+    `stroke-dashoffset:${n(perimeter * (.05 - camera.rotateYDeg / 112 + camera.rotateXDeg / 170))}px`));
+  const glint = rect(-border + .5 * unit, -top + .5 * unit, width - unit, height - unit, radius - .5 * unit, 'none',
+    `stroke="url(#sc-rim-light)" stroke-width="${n(unit * .85)}"`) +
+    [.078, .023].map((length, i) => rect(-border + .5 * unit, -top + .5 * unit, width - unit, height - unit, radius - .5 * unit, 'none',
+      `class="sc-rim-glint" stroke="${i ? '#fff8ee' : '#c7eaff'}" stroke-width="${n(unit * (i ? .72 : 1.75))}" stroke-opacity="${i ? '.95' : '.6'}" stroke-linecap="round" stroke-dasharray="${n(perimeter * length)} ${n(perimeter * (1 - length))}"` +
+      (i ? '' : ' filter="url(#sc-rim-bloom)"'))).join('');
+  return { depth, glint };
 }
 
 function chrome(doc: SceneDocument, layout: Projection['layout']) {
@@ -47,7 +105,8 @@ function chrome(doc: SceneDocument, layout: Projection['layout']) {
   if (!border) return '';
   const arc = doc.deviceFrame === 'arc-browser';
   const browser = arc || doc.deviceFrame === 'macos-dark';
-  let result = rect(-border, -top, w + 2 * border, h + top + border, radius, arc ? 'url(#sc-arc)' : doc.deviceFrame === 'floating-glass' ? 'url(#sc-frost)' : 'url(#sc-metal)',
+  const phone = doc.deviceFrame === 'iphone-pro';
+  let result = rect(-border, -top, w + 2 * border, h + top + border, radius, arc ? 'url(#sc-arc)' : doc.deviceFrame === 'floating-glass' ? 'url(#sc-frost)' : phone ? 'url(#sc-phone-bezel)' : 'url(#sc-metal)',
     'class="device-edge" stroke="#6f7886" stroke-opacity=".6"');
   if (browser) {
     result += ['#ff6665', '#ffbe49', '#54d68b'].map((fill, i) =>
@@ -59,6 +118,41 @@ function chrome(doc: SceneDocument, layout: Projection['layout']) {
     if (arc) result += rect(w - unit * 20, -top * .7, unit * 12, unit * 10, unit * 2, 'none', 'stroke="#b0aabd"');
   }
   return result;
+}
+
+function dynamicIsland(w: number, unit: number) {
+  const lens = w / 2 + 32 * unit;
+  const y = 21 * unit;
+  return `<g class="dynamic-island">` +
+    rect(w / 2 - 47 * unit, 9 * unit, 94 * unit, 24 * unit, 12 * unit, 'url(#sc-island)',
+      `stroke="#858b98" stroke-opacity=".48" stroke-width="${n(unit * .62)}"`) +
+    rect(w / 2 - 24 * unit, y - 1.1 * unit, 22 * unit, 2.2 * unit, 1.1 * unit, '#161c27') +
+    `<circle class="camera-lens-ring" cx="${n(lens)}" cy="${n(y)}" r="${n(5.2 * unit)}" fill="url(#sc-lens)" stroke="#59708c" stroke-opacity=".76" stroke-width="${n(.65 * unit)}"/>
+    <circle cx="${n(lens - unit)}" cy="${n(y - 1.4 * unit)}" r="${n(unit)}" fill="#a0ddff" opacity=".73"/></g>`;
+}
+
+function cyclorama(width: number, height: number, duration: number) {
+  const size = Math.min(width, height);
+  const orbs = [[.12, .28, .056], [.24, .67, .032], [.81, .25, .043], [.91, .57, .067], [.74, .74, .047]];
+  return `<g class="studio-cyclorama">
+    <rect width="100%" height="100%" fill="url(#sc-bg)"/>
+    <rect width="100%" height="100%" fill="url(#sc-aurora)"><animate attributeName="opacity" values="1;.76;1" dur="${n(duration)}s" repeatCount="indefinite"/></rect>
+    <ellipse cx="${n(width * .15)}" cy="${n(height * .11)}" rx="${n(width * .56)}" ry="${n(height * .76)}" fill="url(#sc-tungsten)"/>
+    <path class="studio-key-beam" d="M${n(-width * .24)} 0 ${n(width * .21)} ${n(-height * .12)} ${n(width * .69)} ${n(height * .95)} ${n(width * .15)} ${n(height * .91)}Z" fill="url(#sc-beam)" filter="url(#sc-beam-blur)"/>
+    <ellipse cx="${n(width * .84)}" cy="${n(height * .43)}" rx="${n(width * .55)}" ry="${n(height * .68)}" fill="url(#sc-cobalt)"/>
+    <rect class="studio-floor" width="100%" height="100%" fill="url(#sc-floor)"/>
+    <ellipse cx="${n(width * .57)}" cy="${n(height * .83)}" rx="${n(width * .55)}" ry="${n(height * .13)}" fill="url(#sc-floor-wash)"/>
+    ${orbs.map(([x, y, radius], i) => {
+      const cx = n(width * x), cy = n(height * y), r = n(size * radius);
+      const drift = `${n(size * (.022 + i * .004) * (i % 2 ? -1 : 1))} ${n(size * (i % 2 ? .029 : -.018))}`;
+      return `<g class="studio-bokeh" opacity=".46">
+        <animateTransform attributeName="transform" type="translate" values="0 0;${drift};0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" dur="${n(duration * (1.4 + i * .23))}s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".32;.62;.32" dur="${n(duration * (1.7 + i * .19))}s" repeatCount="indefinite"/>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#sc-bokeh-${i < 2 ? 'warm' : 'cool'})" filter="url(#sc-bokeh-blur)"/>
+      </g>`;
+    }).join('')}
+    <rect width="100%" height="100%" fill="url(#sc-vignette)"/>
+  </g>`;
 }
 
 function hookIcon(item: HookOverlayItem) {
@@ -83,7 +177,9 @@ function overlayArt(item: HookOverlayItem, idx: number, samples: Sample[], anima
   const w = search ? 384 : pill ? Math.min(440, Math.max(140, 76 + item.title.length * 9.5)) : metric ? 286 : 356;
   const h = metric ? 120 : search || pill ? 48 : 78;
   animate(id, states.map(o => `opacity:${n(o?.opacity ?? 0)};transform:translateY(${n((o?.translateY ?? 0) * scale)}px) scale(${n((o?.scale ?? 1) * scale)})`));
-  let art = rect(0, 0, w, h, pill ? 24 : 14, 'url(#sc-panel)', 'stroke="#778190" stroke-opacity=".58"');
+  const r = pill ? 24 : 14;
+  let art = rect(0, 0, w, h, r, 'url(#sc-panel)', 'class="frosted-card" stroke="#a8c3df" stroke-opacity=".4" filter="url(#sc-card-shadow)"') +
+    `<path class="card-specular" d="M.5 ${r}Q.5 .5 ${r} .5H${w - r}Q${w - .5} .5 ${w - .5} ${r}" fill="none" stroke="url(#sc-panel-light)" stroke-width="1"/>`;
   if (search) {
     const query = item.typingQuery || item.title;
     const characters = Array.from(query).length || 1;
@@ -115,21 +211,61 @@ function overlayArt(item: HookOverlayItem, idx: number, samples: Sample[], anima
       label(67, 43, item.title, 16, '#fff', 650) + label(67, 62, item.subtitle || '', 12, '#b5bfcd') +
       label(w - 13, 22, item.badgeText || '', 10, '#cdd4de', 500, 'text-anchor="end"');
   }
-  return `<g transform="translate(${n(width * item.position.x)} ${n(height * item.position.y)})"><g class="${id}"><svg x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}">${art}</svg></g></g>`;
+  return `<g transform="translate(${n(width * item.position.x)} ${n(height * item.position.y)})"><g class="${id}"><g transform="translate(${-w / 2} ${-h / 2})">${art}</g></g></g>`;
+}
+
+function studioDefs(stageUnit: number, unit: number, accent: string) {
+  return `
+<radialGradient id="sc-tungsten"><stop stop-color="#ffd2a2" stop-opacity=".48"/><stop offset=".32" stop-color="#cf9065" stop-opacity=".26"/><stop offset="1" stop-color="#a85c35" stop-opacity="0"/></radialGradient>
+<linearGradient id="sc-beam" x1=".16" y1="0" x2=".7" y2="1"><stop stop-color="#ffe1b4" stop-opacity=".29"/><stop offset=".46" stop-color="#ffc68d" stop-opacity=".16"/><stop offset="1" stop-color="#e58159" stop-opacity="0"/></linearGradient>
+<radialGradient id="sc-cobalt"><stop stop-color="#64c7ff" stop-opacity=".39"/><stop offset=".42" stop-color="#426cff" stop-opacity=".29"/><stop offset="1" stop-color="#2439b9" stop-opacity="0"/></radialGradient>
+<linearGradient id="sc-floor" x1="0" y1="0" x2="0" y2="1"><stop offset=".59" stop-color="#08090f" stop-opacity="0"/><stop offset=".72" stop-color="#131925" stop-opacity=".42"/><stop offset=".89" stop-color="#080c14" stop-opacity=".83"/><stop offset="1" stop-color="#05070d" stop-opacity=".96"/></linearGradient>
+<radialGradient id="sc-floor-wash"><stop stop-color="#6a9ac3" stop-opacity=".22"/><stop offset=".66" stop-color="#366181" stop-opacity=".08"/><stop offset="1" stop-color="#366181" stop-opacity="0"/></radialGradient>
+<radialGradient id="sc-bokeh-warm"><stop stop-color="#fff4de" stop-opacity=".29"/><stop offset=".71" stop-color="#ffce9c" stop-opacity=".16"/><stop offset=".88" stop-color="#ffce9c" stop-opacity=".4"/><stop offset="1" stop-color="#ffce9c" stop-opacity="0"/></radialGradient>
+<radialGradient id="sc-bokeh-cool"><stop stop-color="#daeaff" stop-opacity=".29"/><stop offset=".71" stop-color="#8bbcff" stop-opacity=".16"/><stop offset=".88" stop-color="#8bbcff" stop-opacity=".4"/><stop offset="1" stop-color="#8bbcff" stop-opacity="0"/></radialGradient>
+<radialGradient id="sc-spill"><stop offset=".31" stop-color="${accent}" stop-opacity=".7"/><stop offset=".67" stop-color="#6fdafe" stop-opacity=".35"/><stop offset="1" stop-color="#4f82ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="sc-floor-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".12"/><stop offset=".86" stop-color="#fff" stop-opacity=".52"/><stop offset="1" stop-color="#fff" stop-opacity=".86"/></linearGradient>
+<linearGradient id="sc-floor-contact" x2="1" y2="0"><stop stop-color="#75beff" stop-opacity="0"/><stop offset=".3" stop-color="#75beff" stop-opacity=".49"/><stop offset=".58" stop-color="${accent}" stop-opacity=".8"/><stop offset="1" stop-color="#ffe1bc" stop-opacity="0"/></linearGradient>
+<linearGradient id="sc-titanium" x1="0" y1=".08" x2="1" y2=".85"><stop stop-color="#67574f"/><stop offset=".24" stop-color="#2e333d"/><stop offset=".63" stop-color="#111625"/><stop offset=".84" stop-color="#333f55"/><stop offset="1" stop-color="#687a8e"/></linearGradient>
+<linearGradient id="sc-titanium-dark" x1="0" y1="0" x2=".86" y2="1"><stop stop-color="#37313a"/><stop offset=".31" stop-color="#151922"/><stop offset=".78" stop-color="#0b101a"/><stop offset="1" stop-color="#46566d"/></linearGradient>
+<linearGradient id="sc-titanium-bright" x1=".04" y1="0" x2=".9" y2="1"><stop stop-color="#fff0dc"/><stop offset=".23" stop-color="#a99895"/><stop offset=".55" stop-color="#303b4c"/><stop offset=".77" stop-color="#809bb6"/><stop offset="1" stop-color="#46566a"/></linearGradient>
+<linearGradient id="sc-rim-light" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#fff1d8" stop-opacity=".88"/><stop offset=".33" stop-color="#fff1d8" stop-opacity=".08"/><stop offset=".68" stop-color="#99d2ff" stop-opacity=".23"/><stop offset="1" stop-color="#b7ddff" stop-opacity=".74"/></linearGradient>
+<linearGradient id="sc-phone-bezel" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#8d817c"/><stop offset=".25" stop-color="#2f2d34"/><stop offset=".47" stop-color="#0b0d14"/><stop offset=".72" stop-color="#353c4d"/><stop offset="1" stop-color="#62748b"/></linearGradient>
+<linearGradient id="sc-island" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#111722"/><stop offset=".47" stop-color="#020306"/><stop offset="1" stop-color="#0b0d13"/></linearGradient>
+<radialGradient id="sc-lens" cx=".37" cy=".28" r=".67"><stop stop-color="#89d4f5"/><stop offset=".29" stop-color="#2f5b86"/><stop offset=".64" stop-color="#10162f"/><stop offset=".83" stop-color="#040810"/><stop offset="1" stop-color="#46536b"/></radialGradient>
+<linearGradient id="sc-panel" x1="0" y1="0" x2=".36" y2="1"><stop stop-color="#697b8e" stop-opacity=".96"/><stop offset=".27" stop-color="#394b61" stop-opacity=".94"/><stop offset=".63" stop-color="#253242" stop-opacity=".94"/><stop offset="1" stop-color="#151d2a" stop-opacity=".97"/></linearGradient>
+<linearGradient id="sc-panel-light"><stop stop-color="#b4d8fb" stop-opacity=".18"/><stop offset=".36" stop-color="#fcfeff" stop-opacity=".9"/><stop offset="1" stop-color="#b0dbff" stop-opacity=".23"/></linearGradient>
+<linearGradient id="sc-fresnel" x1="0" y1="0" x2="1" y2="0">
+  <stop stop-color="#fff" stop-opacity="0"/><stop offset=".23" stop-color="#a5daff" stop-opacity=".06"/>
+  <stop offset=".39" stop-color="#e1f5ff" stop-opacity=".37"/><stop offset=".46" stop-color="#e1f5ff" stop-opacity=".07"/>
+  <stop offset=".49" stop-color="#f3fbff" stop-opacity=".5"/><stop offset=".52" stop-color="#f3fbff" stop-opacity=".07"/>
+  <stop offset=".55" stop-color="#fff0d8" stop-opacity=".22"/><stop offset=".64" stop-color="#a5daff" stop-opacity=".08"/>
+  <stop offset=".83" stop-color="#a5daff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<filter id="sc-beam-blur" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="${n(52 * stageUnit)}"/></filter>
+<filter id="sc-bokeh-blur" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="${n(3.2 * stageUnit)}"/></filter>
+<filter id="sc-screen-spill" x="-55%" y="-80%" width="210%" height="260%"><feGaussianBlur stdDeviation="${n(34 * stageUnit)}"/></filter>
+<filter id="sc-mirror-blur" x="-65%" y="-150%" width="230%" height="400%"><feGaussianBlur stdDeviation="${n(4.5 * stageUnit)}"/></filter>
+<filter id="sc-rim-bloom" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${n(2.1 * unit)}"/></filter>
+<filter id="sc-wipe-bloom" x="-150%" y="-10%" width="400%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${n(9 * unit)}"/></filter>
+<filter id="sc-card-shadow" x="-35%" y="-70%" width="170%" height="250%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="7" stdDeviation="11" flood-color="#030711" flood-opacity=".78"/></filter>
+<filter id="sc-cursor-shadow" x="-50%" y="-50%" width="200%" height="210%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#050810" flood-opacity=".83"/></filter>`;
 }
 
 export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExportOptions = {}): Promise<SvgExportResult> {
   const aspect = ASPECT_DIMENSIONS[doc.aspectRatio];
   const width = Math.round(options.width ?? (options.height ? options.height * aspect.width / aspect.height : aspect.width));
   const height = Math.round(options.height ?? width * aspect.height / aspect.width);
-  const steps = Math.max(2, Math.min(600, Math.round(options.keyframeSteps ?? 32)));
+  const steps = Math.max(2, Math.min(600, Math.round(options.keyframeSteps ?? 48)));
   if (![width, height, steps, doc.durationSec].every(v => Number.isFinite(v) && v > 0)) throw new Error('Invalid SVG dimensions, sample count, or duration.');
   const active = doc.slides.find(s => s.id === doc.activeSlideId) ?? doc.slides[0];
   if (!active) throw new Error('A slide is required for SVG export.');
   const samples = sampleTimeline(doc, steps);
   const projections = samples.map(({ state }) => createDeviceProjection(doc, state.camera, width, height));
+  const matrices = projections.map((p, i) => cameraMatrix(p, samples[i].state.camera));
   const { layout } = projections[0];
   const { screenW: w, screenH: h, screenRadius: radius, unit } = layout;
+  const stageUnit = Math.min(width, height) / 640;
   const css: string[] = ['text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}'];
   const animate: Animate = (name, values, timing = 'linear') => {
     // Drop the interior of constant runs while preserving the time where interpolation starts.
@@ -137,26 +273,49 @@ export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExp
       ? '' : `${n(samples[i].percent)}%{${v}}`).join('');
     css.push(`.${name}{${values[0]};animation:${name} ${n(doc.durationSec)}s ${timing} infinite}@keyframes ${name}{${frames}}`);
   };
-  animate('camera', projections.map((p, i) => cameraMatrix(p, samples[i].state.camera)));
+  animate('camera', matrices.map(matrixStyle));
+  const { depth, glint } = hardware(doc, projections, matrices, samples, animate);
+  animate('sc-glass-sweep', samples.map(({ state: { camera } }) => {
+    const sweepX = w * (.47 + camera.rotateYDeg / 112 - camera.rotateXDeg / 160) + h * .15;
+    const tilt = (Math.abs(camera.rotateXDeg) + Math.abs(camera.rotateYDeg)) / 45;
+    return `opacity:${n(clamp01(doc.glassReflection * (1.1 + tilt)))};transform:translateX(${n(sweepX)}px) skewX(${n(-18 + camera.rotateXDeg * .14 + camera.rotateZDeg * .28)}deg)`;
+  }));
+  const floorY = h + layout.screenX;
+  animate('sc-floor-reflection', matrices.map(([a, b, c, d, tx, ty]) => {
+    const reflectedC = c * .22, reflectedD = -.49 * Math.abs(d);
+    return matrixStyle([a, b, reflectedC, reflectedD,
+      tx + (c - reflectedC) * floorY, ty + (d - reflectedD) * floorY + stageUnit * 5]);
+  }));
   animate('cursor', samples.map(({ state: { cursor: c } }) => `opacity:${+c.visible};transform:translate(${n(c.x * w)}px,${n(c.y * h)}px) scale(${n(c.pressedScale * unit)})`));
   animate('pointer', samples.map(f => `opacity:${+(f.state.cursor.style === 'pointer')}`), 'steps(1,end)');
   animate('hand', samples.map(f => `opacity:${+(f.state.cursor.style === 'hand')}`), 'steps(1,end)');
-  animate('ripple', samples.map(({ state: { cursor: c } }) => `opacity:${c.clickRippleProgress == null ? 0 : n(1 - c.clickRippleProgress)};transform:scale(${n(.12 + (c.clickRippleProgress ?? 0))})`));
+  const clicks = doc.cursorTrack.filter(key => key.clicked).sort((a, b) => a.timeSec - b.timeSec);
+  animate('sc-click-origin', samples.map(({ state: { timeSec } }) => {
+    const click = clicks.findLast(key => key.timeSec <= timeSec);
+    return `transform:translate(${n((click?.x ?? 0) * w)}px,${n((click?.y ?? 0) * h)}px)`;
+  }), 'steps(1,end)');
+  for (const [name, delay] of [['ripple', 0], ['sc-ripple-inner', .19]] as const) {
+    animate(name, samples.map(({ state: { cursor: c } }) => {
+      const progress = c.clickRippleProgress ?? -1;
+      const t = clamp01((progress - delay) / (1 - delay));
+      return `opacity:${c.visible && progress >= delay ? n((1 - t) * .9) : 0};transform:scale(${n(unit * (.17 + .95 * (1 - (1 - t) ** 2)))})`;
+    }));
+  }
   const bg = doc.background;
   const accent = color(bg.accentColor, '#62b7cf');
   const primary = color(bg.primaryColor, '#0c1018'), secondary = color(bg.secondaryColor, '#243347');
-  const duration = n(doc.durationSec);
+  const reflectionTop = h * .64;
   let defs = `<linearGradient id="sc-bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="${primary}"/><stop offset="1" stop-color="${secondary}"/></linearGradient>
 <radialGradient id="sc-aurora" cx=".25" cy=".28" r=".85"><stop stop-color="${accent}" stop-opacity="${n(bg.spotlightIntensity * .75)}"/><stop offset=".72" stop-color="${accent}" stop-opacity="0"/></radialGradient>
 <radialGradient id="sc-vignette" r=".72"><stop offset=".42" stop-opacity="0"/><stop offset="1" stop-opacity="${n(bg.vignette)}"/></radialGradient>
-<linearGradient id="sc-card" x2=".85" y2="1"><stop stop-color="#b4f6c6"/><stop offset="1" stop-color="#58ac99"/></linearGradient>
 <linearGradient id="sc-frost" x2=".6" y2="1"><stop stop-color="#def8fc" stop-opacity=".7"/><stop offset=".48" stop-color="#a6bcc6" stop-opacity=".17"/><stop offset="1" stop-color="#d9eaef" stop-opacity=".5"/></linearGradient>
 <linearGradient id="sc-metal" x2=".3" y2="1"><stop stop-color="#55616e"/><stop offset=".24" stop-color="#2a2e37"/><stop offset="1" stop-color="#13171d"/></linearGradient>
 <linearGradient id="sc-arc" x2="1" y2=".5"><stop stop-color="#536479"/><stop offset=".65" stop-color="#47485d"/><stop offset="1" stop-color="#725859"/></linearGradient>
-<linearGradient id="sc-panel" x2=".6" y2="1"><stop stop-color="#323d49"/><stop offset="1" stop-color="#181d25"/></linearGradient>
-<linearGradient id="sc-glass" x1="0" y1="0" x2="1" y2=".85"><stop stop-color="white" stop-opacity=".28"/><stop offset=".49" stop-color="white" stop-opacity="0"/><stop offset=".51" stop-color="white" stop-opacity=".12"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
 <radialGradient id="sc-shadow"><stop stop-color="#000" stop-opacity=".8"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-<clipPath id="screen">${rect(0, 0, w, h, radius, 'white')}</clipPath>`;
+<clipPath id="screen">${rect(0, 0, w, h, radius, 'white')}</clipPath>
+<mask id="sc-floor-fade-mask" maskUnits="userSpaceOnUse" x="0" y="${n(reflectionTop)}" width="${n(w)}" height="${n(floorY - reflectionTop)}" mask-type="alpha">
+  ${rect(0, reflectionTop, w, floorY - reflectionTop, 0, 'url(#sc-floor-fade)')}
+</mask>` + studioDefs(stageUnit, unit, accent);
   const media = new Map<string, string>();
   const imageRef = async (id: string) => {
     if (!media.has(id)) {
@@ -164,7 +323,7 @@ export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExp
       if (!slide) return '';
       const ref = 'slide' + media.size;
       media.set(id, ref);
-      defs += `<g id="${ref}">${await slideArt(slide, w, h)}</g>`;
+      defs += `<g id="${ref}">${await slideArt(slide, w, h, ref)}</g>`;
     }
     return `<use href="#${media.get(id)}"/>`;
   };
@@ -179,29 +338,40 @@ export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExp
     const states = samples.map(f => f.state.overlays.find(o => o.item.id === item.id));
     animate(id, states.map(o => `opacity:${n(o?.opacity ?? 0)}`));
     animate(id + 'area', states.map(o => `transform:scaleX(${n(o?.wipeSplitRatio ?? 0)})`));
-    animate(id + 'edge', states.map(o => `transform:translateX(${n(w * (o?.wipeSplitRatio ?? 0))}px)`));
+    animate(id + 'edge', states.map(o => {
+      const split = o?.wipeSplitRatio ?? 0;
+      return `opacity:${n(clamp01(Math.min(split, 1 - split) * 75))};transform:translateX(${n(w * split)}px)`;
+    }));
     defs += `<clipPath id="${id}clip">${rect(0, 0, w, h, 0, 'white', `class="${id}area"`)}</clipPath>`;
     const after = await imageRef(item.secondarySlideId ?? doc.slides.find(slide => slide.id !== active.id)?.id ?? active.id);
-    wipes += `<g class="${id}"><g clip-path="url(#${id}clip)">${after}</g><g class="${id}edge">` +
-      rect(-4 * unit, 0, 8 * unit, h, 0, accent, 'opacity=".3"') + rect(-unit, 0, 2 * unit, h, 0, '#f4fffe') + '</g>' +
+    const laser = color(item.accentColor, accent);
+    wipes += `<g class="${id}"><g clip-path="url(#${id}clip)">${after}</g><g class="${id}edge wipe-laser">` +
+      rect(-18 * unit, 0, 36 * unit, h, 0, laser, 'opacity=".54" filter="url(#sc-wipe-bloom)"') +
+      rect(-4 * unit, 0, 8 * unit, h, 0, laser, 'opacity=".76"') + rect(-.9 * unit, 0, 1.8 * unit, h, 0, '#f4fffe') + '</g>' +
       label(16 * unit, h - 16 * unit, item.title, 12 * unit, 'white', 650) +
       label(w - 16 * unit, h - 16 * unit, item.subtitle || '', 12 * unit, 'white', 650, 'text-anchor="end"') + '</g>';
   }
   if (options.responsiveColorScheme !== false) css.push('@media (prefers-color-scheme: light){.device-edge{stroke:#e4e8eb;stroke-opacity:.85}}@media (prefers-color-scheme: dark){.device-edge{stroke:#98a4b1;stroke-opacity:.65}}');
-  let device = chrome(doc, layout) + `<g clip-path="url(#screen)">${base}${wipes}` +
-    rect(0, 0, w, h, 0, 'url(#sc-glass)', `opacity="${n(doc.glassReflection)}"`) + '</g>';
-  if (doc.deviceFrame === 'iphone-pro') device += rect(w / 2 - 47 * unit, unit * 9, 94 * unit, unit * 24, unit * 12, '#06080b');
-  device += '<g class="cursor"><circle class="ripple" r="25" fill="none" stroke="white" stroke-width="2"/>' +
+  let device = depth + chrome(doc, layout) + `<g id="sc-display" clip-path="url(#screen)">${base}${wipes}` +
+    rect(-w * .36, 0, w * .72, h, 0, 'url(#sc-fresnel)', 'class="sc-glass-sweep"') + '</g>' + glint;
+  if (doc.deviceFrame === 'iphone-pro') device += dynamicIsland(w, unit);
+  device += '<g class="sc-click-origin" fill="none" stroke="#e7fbff">' +
+    '<circle class="ripple" r="29" stroke-width="1.5"/><circle class="sc-ripple-inner" r="25" stroke-width="2"/></g>' +
+    '<g class="cursor" filter="url(#sc-cursor-shadow)">' +
     '<path class="pointer" d="M0 0 2 21l5-6 4 9 4-2-4-9 8 1z" fill="#fff" stroke="#17202c" stroke-width="1.4" stroke-linejoin="round"/>' +
     '<path class="hand" d="M0 10V1q2-4 4 0v8-3q2-3 4 0v3-2q2-3 4 0v3q2-3 4 0v6q0 7-7 7H6q-3 0-5-4l-5-8q-1-4 2-3z" fill="#fff" stroke="#17202c" stroke-width="1.4"/></g>';
   const grain = bg.noiseOpacity > 0 ? `<rect width="100%" height="100%" fill="url(#sc-grain)" opacity="${n(bg.noiseOpacity)}"/>` : '';
   if (grain) defs += '<pattern id="sc-grain" patternUnits="userSpaceOnUse" width="19" height="17"><path d="M1 2h1m5 1h1m5-2h1M3 8h1m7-2h1m5 3h1M1 13h1m5 1h1m4-2h1m4 4h1" fill="none" stroke="white"/></pattern>';
-  const shadow = `<ellipse cx="${n(w / 2)}" cy="${n(h + layout.screenX + unit * 10)}" rx="${n(w * .62)}" ry="${n(h * .14)}" fill="url(#sc-shadow)" opacity="${n(doc.shadowIntensity)}"/>`;
-  const stageUnit = Math.min(width, height) / 640;
+  const spill = `<g class="screen-spill-halo" filter="url(#sc-screen-spill)" opacity="${n(.32 + clamp01(bg.spotlightIntensity) * .38)}"><g class="camera">
+    <ellipse cx="${n(w * .53)}" cy="${n(h * .51)}" rx="${n(w * .7)}" ry="${n(h * .64)}" fill="url(#sc-spill)"/>
+  </g></g>`;
+  const reflection = `<g class="floor-mirror" filter="url(#sc-mirror-blur)" opacity=".42"><g class="sc-floor-reflection"><g mask="url(#sc-floor-fade-mask)">
+    <use href="#sc-display"/>${rect(0, h - 1.5 * unit, w, floorY - h + 1.5 * unit, 0, 'url(#sc-floor-contact)')}
+  </g></g></g>`;
+  const shadow = `<g class="camera"><ellipse cx="${n(w / 2)}" cy="${n(floorY + unit * 10)}" rx="${n(w * .62)}" ry="${n(h * .14)}" fill="url(#sc-shadow)" opacity="${n(doc.shadowIntensity)}"/></g>`;
   const mark = doc.watermark.enabled ? label(width - 20 * stageUnit, height - 18 * stageUnit, doc.watermark.text, 11 * stageUnit, '#fff', 600, 'text-anchor="end" opacity=".78"') : '';
   const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="sc-title"><title id="sc-title">${xml(doc.title)}</title><style>${css.join('\n')}</style><defs>${defs}</defs>
-<rect width="100%" height="100%" fill="url(#sc-bg)"/><rect width="100%" height="100%" fill="url(#sc-aurora)"><animate attributeName="opacity" values="1;.68;1" dur="${duration}s" repeatCount="indefinite"/></rect>
-<rect width="100%" height="100%" fill="url(#sc-vignette)"/>${grain}<g class="camera">${shadow}${device}</g>${hooks}${mark}</svg>`;
+${cyclorama(width, height, doc.durationSec)}${grain}${spill}${shadow}${reflection}<g class="camera studio-device">${device}</g>${hooks}${mark}</svg>`;
   const blob = new Blob([svgText], { type: 'image/svg+xml' });
   return { svgText, blob, filename: filenameFor(doc, 'svg'), byteLength: blob.size, width, height };
 }

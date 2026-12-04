@@ -25,7 +25,7 @@
 <p align="center">
   <img src="./assets/hero-keynote.svg" alt="Stagecraft Live Zero-JS Animated SVG Hero" width="100%" />
   <br />
-  <sub>▲ <strong>Not a GIF.</strong> That is a <strong>~20 KB pure CSS/SVG animation</strong> generated directly by Stagecraft's CLI — zero <code>&lt;script&gt;</code>, infinite retina sharpness, native inside GitHub Markdown.</sub>
+  <sub>▲ <strong>Not a GIF.</strong> That is a <strong>~68 KB pure CSS/SVG animation</strong> with optical glass sweeps, studio lighting &amp; bokeh generated directly by Stagecraft's CLI — zero <code>&lt;script&gt;</code>, infinite retina sharpness, native inside GitHub Markdown.</sub>
 </p>
 
 ---
@@ -40,7 +40,7 @@ Recording clean product demos is painful — cursors jitter, notifications leak 
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Zero-recording screenshot → 3D motion** | ✅ | ❌ (recording only) | ✅ | ❌ (static) | ❌ (CLI only) |
 | **Runs in any browser (macOS / Win / Linux)** | ✅ | ❌ (macOS only) | ❌ (macOS only) | ✅ | ✅ |
-| **GitHub-safe Zero-JS Animated SVG (~20 KB)** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **GitHub-safe Zero-JS Animated SVG (~68 KB)** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **60fps 4K MP4 / WebM via WebCodecs** | ✅ | ✅ | ✅ | ❌ | GIF/MP4 |
 | **Marketing Hooks (iOS Push, Search, Metrics, Wipe)** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Headless CLI, stdio MCP Server & Claude Plugin** | ✅ | ❌ | ❌ | ❌ | CLI only |
@@ -71,7 +71,7 @@ Recording clean product demos is painful — cursors jitter, notifications leak 
 
 ## Live Zero-JS Animated Preset Gallery
 
-Every visual below is a **live, standalone ~20 KB `.svg` rendered by `stagecraft render`** — no JavaScript, no external assets, running natively inside GitHub's Camo proxy:
+Every visual below is a **live, standalone ~65 KB `.svg` rendered by `stagecraft render`** — no JavaScript, no external assets, running natively inside GitHub's Camo proxy:
 
 <table>
   <tr>

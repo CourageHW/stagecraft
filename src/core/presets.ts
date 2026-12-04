@@ -42,9 +42,10 @@ export function createTemplateScene(templateId: TemplateId): SceneDocument {
     case 'keynote-glide':
       doc.slides = [slide('saas-analytics', 'Meridian revenue overview')];
       doc.cameraTrack = [
-        camera(0, 1.01, .5, .5, 7, -12, -2), camera(1.7, 1.06, .5, .5, 3, -7, -1),
-        camera(3.4, 1.42, .45, .49, -3, 8, 1, 'silky'), camera(4.4, 1.42, .45, .49, -3, 8, 1),
-        camera(6.3, 1.22, .72, .69, 5, 10, 1, 'silky'), camera(8, 1.01, .5, .5, 7, -12, -2),
+        // Low-angle hero reveal → cinema dive onto the revenue metric → macro orbit → CTA → pullback.
+        camera(0, .94, .5, .5, 14, -18, -3), camera(1.7, 1.14, .49, .52, 7, -9, -1.5),
+        camera(3.4, 1.95, .5, .53, -2, 7, .8), camera(4.4, 2.05, .56, .5, -4, 11, 1.2, 'silky'),
+        camera(6.3, 1.8, .8, .74, 4, 14, 1.5, 'silky'), camera(8, .94, .5, .5, 14, -18, -3),
       ];
       doc.cursorTrack = [cursor(0, .21, .72), cursor(1.6, .34, .59), cursor(2.55, .51, .55, true),
         cursor(4.2, .58, .5), cursor(5.9, .91, .797, true), cursor(6.45, .91, .797), cursor(8, .21, .72)];
@@ -54,9 +55,9 @@ export function createTemplateScene(templateId: TemplateId): SceneDocument {
       doc.durationSec = 7;
       doc.deviceFrame = 'iphone-pro'; doc.background = applyBackgroundPreset('warm-studio', .105);
       doc.slides = [slide('fintech-mobile', 'Folio reserve account')];
-      doc.cameraTrack = [camera(0, .98, .5, .5, -4, 16, 3), camera(1.2, 1.12, .5, .43, 3, 3, 0),
-        camera(2.8, 1.28, .53, .37, 5, -7, -2), camera(4.9, 1.16, .51, .63, -3, -8, -2, 'silky'),
-        camera(7, .98, .5, .5, -4, 16, 3)];
+      doc.cameraTrack = [camera(0, .9, .5, .5, 15, -19, -3.5), camera(1.2, 1.18, .5, .45, 6, -6, -1),
+        camera(2.8, 1.85, .52, .34, -2, 8, 1.5), camera(4.9, 2, .72, .68, -4, 12, 2, 'silky'),
+        camera(7, .9, .5, .5, 15, -19, -3.5)];
       doc.cursorTrack = [cursor(0, .69, .75), cursor(1.3, .68, .58, true), cursor(3.9, .76, .71), cursor(4.7, .79, .72, true), cursor(7, .69, .75)];
       doc.overlayTrack = [hook('payout', 'notification-card', 1.35, 4.45, .5, .19, 'Payout received', {
         appName: 'Stripe', subtitle: '$2,480.00 arrived in your account.', badgeText: 'now', icon: 'stripe', accentColor: '#9384ff',
@@ -65,8 +66,8 @@ export function createTemplateScene(templateId: TemplateId): SceneDocument {
     case 'search-opener':
       doc.durationSec = 6; doc.browserUrl = 'aperture.so/workspace'; doc.deviceFrame = 'arc-browser';
       doc.background = applyBackgroundPreset('titanium-mist', .11); doc.slides = [slide('ai-search', 'Aperture research workspace')];
-      doc.cameraTrack = [camera(0, .96, .51, .48, 9, -10, -2), camera(1.2, 1.09, .53, .46, 1, -3, 0),
-        camera(3.2, 1.2, .57, .51, -3, 5, 1), camera(4.5, 1.33, .55, .68, -3, 4, 0), camera(6, .96, .51, .48, 9, -10, -2)];
+      doc.cameraTrack = [camera(0, .92, .51, .48, 13, -17, -2.5), camera(1.2, 1.1, .52, .46, 4, -6, -.6),
+        camera(3.2, 1.75, .68, .46, -2, 8, 1), camera(4.5, 2.1, .58, .66, -4, 10, .8, 'silky'), camera(6, .92, .51, .48, 13, -17, -2.5)];
       doc.cursorTrack = [cursor(0, .25, .64), cursor(.85, .48, .42, true), cursor(2.8, .87, .42, true), cursor(4.4, .59, .69), cursor(6, .25, .64)];
       doc.overlayTrack = [hook('query', 'search-bar', .85, 3.92, .5, .45, 'Search workspace', {
         typingQuery: 'What drives expansion revenue?', icon: 'search', accentColor: '#e7c79e',
@@ -75,8 +76,8 @@ export function createTemplateScene(templateId: TemplateId): SceneDocument {
     case 'kinetic-metrics':
       doc.deviceFrame = 'floating-glass'; doc.background = applyBackgroundPreset('emerald-carbon', .085);
       doc.slides = [slide('benchmark-after', 'Relay turbo telemetry')];
-      doc.cameraTrack = [camera(0, 1.04, .5, .5, 9, -14, -4), camera(1.2, 1.1, .48, .47, 5, -9, -2),
-        camera(3, 1.48, .32, .44, -4, 9, 2, 'snappy'), camera(5.4, 1.25, .63, .55, 0, 7, 1), camera(8, 1.04, .5, .5, 9, -14, -4)];
+      doc.cameraTrack = [camera(0, .95, .5, .5, 15, -19, -4), camera(1.2, 1.15, .4, .47, 7, -10, -2),
+        camera(3, 2.1, .3, .44, -3, 9, 2, 'snappy'), camera(5.4, 1.85, .66, .66, -3, 13, 1.5), camera(8, .95, .5, .5, 15, -19, -4)];
       doc.cursorTrack = [cursor(0, .28, .72), cursor(1.6, .25, .45, true), cursor(3.6, .68, .55), cursor(5.4, .73, .79, true), cursor(8, .28, .72)];
       doc.overlayTrack = [hook('latency', 'metric-badge', 1.63, 6.55, .58, .78, 'Faster responses', {
         metricValue: 65, metricSuffix: '×', comparisonRatio: .16, subtitle: 'Legacy runtime', icon: 'bolt', accentColor: '#b1ee99',
@@ -86,8 +87,8 @@ export function createTemplateScene(templateId: TemplateId): SceneDocument {
       doc.deviceFrame = 'arc-browser'; doc.browserUrl = 'relay.dev/production';
       doc.background = applyBackgroundPreset('blueprint-noir', .095);
       doc.slides = [slide('benchmark-before', 'Relay legacy runtime'), slide('benchmark-after', 'Relay turbo runtime')];
-      doc.cameraTrack = [camera(0, .99, .5, .5, 6, -10, -2), camera(1.6, 1.07, .48, .49, 2, -4, 0),
-        camera(3.8, 1.1, .5, .5, 0, 4, 0), camera(6.2, 1.1, .51, .5, -2, 7, 1), camera(8, .99, .5, .5, 6, -10, -2)];
+      doc.cameraTrack = [camera(0, .93, .5, .5, 13, -17, -2.5), camera(1.6, 1.12, .48, .49, 5, -6, -.5),
+        camera(3.8, 1.8, .5, .5, -2, 6, .5), camera(6.2, 1.75, .74, .5, -3, 12, 1.2, 'silky'), camera(8, .93, .5, .5, 13, -17, -2.5)];
       doc.cursorTrack = [cursor(0, .2, .57), cursor(1.2, .26, .48, true), cursor(3.8, .51, .5), cursor(6.1, .83, .49), cursor(8, .2, .57)];
       doc.overlayTrack = [hook('comparison', 'wipe-compare', 1.2, 7.92, .5, .5, 'Turbo runtime', {
         secondarySlideId: 'benchmark-after', subtitle: 'Legacy', accentColor: '#a8ed91',

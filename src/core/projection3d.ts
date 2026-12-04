@@ -13,20 +13,28 @@ export function deviceLayout(style: DeviceFrameStyle, slide?: SlideMedia): Devic
   const screenW = aspect >= 1 ? 1600 : 900;
   const screenH = screenW / aspect;
   const unit = Math.min(screenW, screenH) / (phone ? 400 : 940);
-  const rim = ({ 'iphone-pro': 7, 'arc-browser': 8, 'macos-dark': 2, 'floating-glass': 8, none: 0 })[style] * unit;
+  const rim = ({ 'iphone-pro': 7, 'arc-browser': 8, 'macos-dark': 2, 'floating-glass': 9, none: 0 })[style] * unit;
   const header = (style === 'macos-dark' ? 37 : style === 'arc-browser' ? 29 : 0) * unit;
   const radius = (phone ? 51 : style === 'none' ? 0 : 13) * unit;
   return {
     width: screenW + rim * 2, height: screenH + rim * 2 + header, radius,
     screenX: rim, screenY: rim + header, screenW, screenH,
     screenRadius: phone ? radius - rim : style === 'arc-browser' || style === 'floating-glass' ? 7 * unit : 0,
-    thickness: (phone ? 6 : style === 'none' ? 0 : 3) * unit, unit,
+    // Physical chassis depth, extruded behind the display plane (z < 0).
+    thickness: ({ 'iphone-pro': 24, 'arc-browser': 13, 'macos-dark': 15, 'floating-glass': 17, none: 0 })[style] * unit, unit,
   };
 }
+
+export interface Vec3 { x: number; y: number; z: number }
 
 export interface DeviceProjection extends StageHitMap {
   layout: DeviceLayout;
   projectDevice: (x: number, y: number, z?: number) => Point2D;
+  /** Rotates a device-local direction into eye space (x right, y down, z toward the viewer). */
+  rotateVector: (x: number, y: number, z: number) => Vec3;
+  /** Device-local point in eye space, in output pixels; the eye sits at (0, 0, cameraDistance). */
+  toEye: (x: number, y: number, z?: number) => Vec3;
+  cameraDistance: number;
 }
 
 export function createDeviceProjection(
@@ -74,8 +82,15 @@ export function createDeviceProjection(
     if (u < -1e-8 || v < -1e-8 || u > 1 + 1e-8 || v > 1 + 1e-8) return null;
     return { x: Math.max(0, Math.min(1, u)), y: Math.max(0, Math.min(1, v)) };
   }
+  function rotateVector(x: number, y: number, z: number): Vec3 {
+    return { x: xx * x + xy * y + xz * z, y: yx * x + yy * y + yz * z, z: zx * x + zy * y + zz * z };
+  }
+  function toEye(x: number, y: number, z = 0): Vec3 {
+    const r = rotateVector(x - layout.width / 2, y - layout.height / 2, z);
+    return { x: r.x * fit, y: r.y * fit, z: r.z * fit };
+  }
   return {
-    layout, projectDevice, normalizedScreenToCanvas, canvasToNormalizedScreen,
+    layout, projectDevice, normalizedScreenToCanvas, canvasToNormalizedScreen, rotateVector, toEye, cameraDistance: distance,
     screenQuad: [normalizedScreenToCanvas(0, 0), normalizedScreenToCanvas(1, 0),
       normalizedScreenToCanvas(1, 1), normalizedScreenToCanvas(0, 1)],
   };
