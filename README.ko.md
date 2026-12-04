@@ -33,6 +33,47 @@
 
 ---
 
+## 실사 사진 1장 → 3D 제품 광고 영상 & 애니메이션 SVG
+
+UI 스크린샷뿐 아니라 **제품·커머스·카페·건축·포트폴리오 등 일반 실사 사진 1장**만 넣어도 3D 플로팅 글래스, 매크로 카메라 줌, 광학 빛 반사, 프로스트 글래스 스펙/리뷰 배지가 결합된 애플 광고급 영상(MP4/WebM)과 약 100 KB 무(無)JS 애니메이션 SVG로 즉시 변환됩니다.
+
+<table>
+  <tr>
+    <th width="36%">원본 정적 사진 1장</th>
+    <th width="64%">Stagecraft 변환 결과 (라이브 ~100 KB 무JS 애니메이션 SVG)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/samples/studio-headphones.jpg" alt="원본 헤드폰 사진" width="100%" />
+      <br />
+      <sub>정적 제품 사진 (46 KB)</sub>
+    </td>
+    <td align="center">
+      <img src="./assets/photo-headphones-demo.svg" alt="3D 헤드폰 광고 애니메이션 SVG" width="100%" />
+      <br />
+      <sub>▲ 3D 플로팅 글래스 + 매크로 줌 + 광학 빛 스윕 + 스펙·리뷰 카드</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/samples/espresso-craft.jpg" alt="원본 에스프레소 사진" width="100%" />
+      <br />
+      <sub>정적 라이프스타일 사진 (50 KB)</sub>
+    </td>
+    <td align="center">
+      <img src="./assets/photo-espresso-demo.svg" alt="3D 에스프레소 광고 애니메이션 SVG" width="100%" />
+      <br />
+      <sub>▲ 웜 스튜디오 사이클로라마 + 크레마 매크로 줌 + 에디토리얼 배지</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="./assets/studio-photo-mode.png" alt="Stagecraft 스튜디오 실사 사진 광고 모드" width="100%" />
+</p>
+
+---
+
 ## 프로 모션 스튜디오 & 내장 AI Director 채팅
 
 <p align="center">

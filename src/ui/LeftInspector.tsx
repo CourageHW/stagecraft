@@ -31,7 +31,13 @@ import {
   OVERLAY_KIND_LABEL,
   PROCEDURAL_THEMES,
 } from '../state/sceneFactory';
-import { actions, useStudio, type InspectorTab } from '../state/useStudioStore';
+import { actions, toast, useStudio, type InspectorTab } from '../state/useStudioStore';
+import {
+  SAMPLE_PHOTOS,
+  buildPhotoCommercialScene,
+  fetchSamplePhotoDataUrl,
+  type SamplePhotoId,
+} from '../state/samplePhotos';
 import { ColorInput, Field, MOD, Pills, Section, Slider, Toggle } from './controls';
 
 /* ------------------------------------------------------------------ */
@@ -127,6 +133,20 @@ function StageTab({ doc }: { doc: SceneDocument }) {
   const active = doc.slides.find((s) => s.id === doc.activeSlideId);
   const imageSlides = doc.slides.filter((s) => s.kind === 'image');
   const showUrl = doc.deviceFrame === 'arc-browser' || doc.deviceFrame === 'macos-dark';
+  const [loadingPhoto, setLoadingPhoto] = useState<SamplePhotoId | null>(null);
+  const loadSamplePhoto = async (id: SamplePhotoId) => {
+    setLoadingPhoto(id);
+    try {
+      const dataUrl = await fetchSamplePhotoDataUrl(id);
+      const next = buildPhotoCommercialScene(id, dataUrl, doc.aspectRatio);
+      actions.replaceDoc(next, `${next.title} loaded`);
+      actions.setTime(0);
+    } catch (err) {
+      toast('Could not load sample photo', 'error', err instanceof Error ? err.message : undefined);
+    } finally {
+      setLoadingPhoto(null);
+    }
+  };
 
   return (
     <>
@@ -190,6 +210,34 @@ function StageTab({ doc }: { doc: SceneDocument }) {
             ))}
           </div>
         )}
+      </Section>
+
+      <Section
+        title="Real Photo Commercials"
+        aside={<span className="sc-tag">Photo → 3D</span>}
+      >
+        <div className="theme-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+          {SAMPLE_PHOTOS.map((p) => {
+            const on = active?.kind === 'image' && active.id === `photo-${p.id}`;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`theme-card ${on ? 'is-active' : ''}`}
+                disabled={loadingPhoto !== null}
+                onClick={() => void loadSamplePhoto(p.id)}
+                title={p.hint}
+              >
+                <span className="theme-thumb">
+                  <img src={p.url} alt={p.label} draggable={false} style={{ objectFit: 'cover' }} />
+                </span>
+                <span className="theme-card__label">
+                  {loadingPhoto === p.id ? 'Loading…' : p.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </Section>
 
       <Section

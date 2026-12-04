@@ -69,6 +69,49 @@ Recording clean product demos is painful — cursors jitter, notifications leak 
 
 ---
 
+## Real Photo → 3D Product Commercial (Not Just UI Mockups)
+
+Stagecraft works with **any real photograph** — e-commerce products, architecture, cafés, portfolios, or lifestyle shots. Drop a single flat photo (or click **Headphones Ad** / **Espresso Ad** in the studio) and Stagecraft wraps it in floating optical glass, 3D cinema camera glides, specular light sweeps, and frosted spec/review badges:
+
+<table>
+  <tr>
+    <th width="36%">1 Flat Input Photo (Static)</th>
+    <th width="64%">Stagecraft Output (Live ~100 KB Zero-JS Animated SVG)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/samples/studio-headphones.jpg" alt="Static Studio Headphones Photo" width="100%" />
+      <br />
+      <sub>Single 46 KB static product photo</sub>
+    </td>
+    <td align="center">
+      <img src="./assets/photo-headphones-demo.svg" alt="Animated 3D Headphones Commercial SVG" width="100%" />
+      <br />
+      <sub>▲ Live 3D floating glass + macro zoom + glass reflection sweep + spec &amp; review callouts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/samples/espresso-craft.jpg" alt="Static Espresso Photo" width="100%" />
+      <br />
+      <sub>Single 50 KB static lifestyle photo</sub>
+    </td>
+    <td align="center">
+      <img src="./assets/photo-espresso-demo.svg" alt="Animated 3D Espresso Commercial SVG" width="100%" />
+      <br />
+      <sub>▲ Live warm studio cyclorama + crema macro dive + floating editorial badges</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="./assets/studio-photo-mode.png" alt="Stagecraft Studio Real Photo Commercial Mode" width="100%" />
+  <br />
+  <sub>▲ 1-click <strong>Real Photo Commercials</strong> inside Stagecraft Studio — export to 4K 60fps MP4/WebM for Reels, Shorts &amp; Ads or ~100 KB animated SVG.</sub>
+</p>
+
+---
+
 ## Live Zero-JS Animated Preset Gallery
 
 Every visual below is a **live, standalone ~65 KB `.svg` rendered by `stagecraft render`** — no JavaScript, no external assets, running natively inside GitHub's Camo proxy:
