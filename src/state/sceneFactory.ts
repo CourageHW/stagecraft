@@ -92,8 +92,8 @@ export const PROCEDURAL_THEMES: { id: ProceduralThemeId; label: string; hint: st
   { id: 'fintech-mobile', label: 'Fintech Mobile', hint: 'iOS card & revenue' },
   { id: 'ai-search', label: 'AI Search', hint: 'Spotlight answer UI' },
   { id: 'commerce-checkout', label: 'Checkout', hint: 'Conversion flow' },
-  { id: 'benchmark-before', label: 'Benchmark · Before', hint: 'Legacy perf' },
-  { id: 'benchmark-after', label: 'Benchmark · After', hint: 'Optimized perf' },
+  { id: 'benchmark-before', label: 'Before UI', hint: 'Legacy perf' },
+  { id: 'benchmark-after', label: 'After UI', hint: 'Optimized perf' },
 ];
 
 export const DEVICE_FRAMES: { id: DeviceFrameStyle; label: string; hint: string }[] = [

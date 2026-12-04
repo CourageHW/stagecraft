@@ -1,0 +1,15 @@
+{
+  "name": "stagecraft",
+  "version": "1.0.0",
+  "description": "Turn a running app or screenshot into a cinematic README hero, Retina PNG, or editable motion scene.",
+  "repository": "https://github.com/CourageHW/stagecraft",
+  "license": "MIT",
+  "commands": "./commands/stagecraft-hero.md",
+  "skills": "./skills/",
+  "mcpServers": {
+    "stagecraft": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/cli/mcp-server.mjs"]
+    }
+  }
+}

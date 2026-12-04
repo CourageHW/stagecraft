@@ -7,6 +7,7 @@ import {
   Link2,
   PanelLeft,
   Redo2,
+  Sparkles,
   Undo2,
   Upload,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { copyText, formatBytes } from '../state/format';
 import { ASPECT_IDS, TEMPLATE_IDS, TEMPLATE_SHORT_LABEL, getTemplateMeta } from '../state/sceneFactory';
 import { actions, studioStore, toast, useStudio } from '../state/useStudioStore';
 import { MOD } from './controls';
+import { directorUi, useDirectorOpen } from './DirectorPanel';
 
 export function StagecraftEmblem({ size = 26 }: { size?: number }) {
   return (
@@ -143,6 +145,7 @@ export function TopBar() {
   const undoDepth = useStudio((s) => s.past.length);
   const targetMode = useStudio((s) => s.targetMode);
   const inspectorOpen = useStudio((s) => s.inspectorOpen);
+  const directorOpen = useDirectorOpen();
 
   return (
     <header className="topbar">
@@ -247,6 +250,18 @@ export function TopBar() {
         <Crosshair size={15} />
         <span className="hide-md">Target Click</span>
         <span className="target-toggle__led" />
+      </button>
+
+      <button
+        type="button"
+        className={`director-toggle ${directorOpen ? 'is-on' : ''}`}
+        aria-pressed={directorOpen}
+        onClick={() => directorUi.toggle()}
+        title={`AI Director (${MOD}+K) — direct the scene by chatting in Korean or English`}
+      >
+        <Sparkles size={15} />
+        <span className="hide-md">AI Director</span>
+        <kbd className="sc-kbd director-toggle__kbd">{MOD === '⌘' ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
 
       <ShareMenu />

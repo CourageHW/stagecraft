@@ -590,7 +590,7 @@ function HooksTab({ doc }: { doc: SceneDocument }) {
 const TABS: { id: InspectorTab; label: string; icon: ReactNode }[] = [
   { id: 'stage', label: 'Stage & Media', icon: <Layers size={14} /> },
   { id: 'backdrop', label: 'Backdrop', icon: <Palette size={14} /> },
-  { id: 'hooks', label: 'Hooks & Overlays', icon: <Sparkles size={14} /> },
+  { id: 'hooks', label: 'Hooks', icon: <Sparkles size={14} /> },
 ];
 
 export function LeftInspector() {

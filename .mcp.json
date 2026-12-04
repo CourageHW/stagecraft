@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "stagecraft": {
+      "command": "node",
+      "args": ["./cli/mcp-server.mjs"]
+    }
+  }
+}

@@ -5,7 +5,7 @@ Thank you for helping build the open-source cinematic motion studio for everyone
 ## Local Development
 
 ```bash
-git clone https://github.com/your-org/stagecraft.git
+git clone https://github.com/CourageHW/stagecraft.git
 cd stagecraft
 npm install
 npm run dev

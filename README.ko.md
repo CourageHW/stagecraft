@@ -1,0 +1,75 @@
+<div align="center">
+
+# Stagecraft
+
+**평범한 스크린샷·UI 한 장을 단 5초 만에 Apple 키노트급 3D 모션 영상(60fps MP4/WebM)과 GitHub 호환 무(無)JS 애니메이션 SVG로 바꿔주는 오픈소스 브라우저 스튜디오 & CLI**
+
+*`Screen Studio` + `Rotato` + `Shots.so`의 오픈소스 웹 통합판 — 화면 녹화 없음 · 서버 렌더링 비용 0원*
+
+<p>
+  <a href="./README.md">English</a> · <strong>한국어</strong> · <a href="./ARCHITECTURE.md">아키텍처</a> · <a href="./docs/LAUNCH_AND_MONETIZATION.md">런칭 &amp; 수익화 플레이북</a> · <a href="./skills/stagecraft/SKILL.md">Agent SKILL.md</a>
+</p>
+
+</div>
+
+---
+
+<p align="center">
+  <img src="./assets/hero-keynote.svg" alt="Stagecraft 무JS 애니메이션 SVG 히어로" width="100%" />
+  <br />
+  <sub>▲ <strong>GIF가 아닙니다.</strong> Stagecraft CLI로 생성한 <strong>약 20 KB 순수 CSS/SVG 애니메이션</strong>으로, 자바스크립트 없이 GitHub 마크다운 안에서 레티나 화질로 부드럽게 재생됩니다.</sub>
+</p>
+
+---
+
+## 왜 Stagecraft인가요?
+
+제품 홍보 영상이나 오픈소스 데모를 만들 때마다 마우스가 떨리고, 개인 알림이 찍혀 다시 녹화하거나, 15MB짜리 흐릿한 GIF를 올려야 했습니다.
+
+**Stagecraft는 화면을 녹화하지 않습니다.** 캡처 이미지를 붙여넣고(`Ctrl/Cmd+V`) 강조하고 싶은 버튼만 클릭하면, **해석적 스프링 물리(Analytical Spring Physics) + 3D 원근 투영 엔진**이 카메라 줌인·3D 틸트·스무스 커서 클릭·후킹 오버레이(iOS 결제 알림, 스포트라이트 검색 타이핑, 성능 레이싱 바, Before/After 레이저 비교)를 자동 연출하고 **사용자 브라우저 GPU(WebCodecs)**에서 즉시 렌더링합니다.
+
+- **비개발자·창업자·마케터**: 설치·회원가입 없이 브라우저에서 16:9(유튜브·랜딩), 9:16(릴스·쇼츠·틱톡), 1:1(SNS), 2:1(GitHub README) 포맷으로 바로 내보내기 + **`⌘K` 내장 AI Director 채팅**으로 API 키 없이 한국어 자연어(*"2초에 우측 상단 1.9배 줌인하고 Stripe 결제 알림 추가해줘"*)만으로 즉시 연출(BYOK OpenAI/Claude/Gemini/Ollama 비전 자동 연출 지원).
+- **개발자 & AI 에이전트**: 초고속 **stdio MCP 서버(`cli/mcp-server.mjs`)**, Claude Code 플러그인([`.claude-plugin/plugin.json`](./.claude-plugin/plugin.json)), `SKILL.md`, 그리고 **`capture <url>` CLI**를 통해 로컬 `localhost:3000` 앱 화면을 캡처해 3D 애니메이션 README SVG로 원샷 자동 생성.
+
+---
+
+## 프로 모션 스튜디오 & 내장 AI Director 채팅
+
+<p align="center">
+  <img src="./assets/studio-ai-director.png" alt="Stagecraft 스튜디오 및 AI Director 채팅" width="100%" />
+</p>
+
+---
+
+## 빠른 시작
+
+### 1. 웹 스튜디오 실행
+```bash
+npm install
+npm run dev
+```
+
+### 2. CLI & MCP로 라이브 URL 또는 스크린샷 → 애니메이션 SVG 생성
+```bash
+# 실행 중인 로컬 앱을 캡처해 자연어 연출 + 3D 애니메이션 SVG 생성
+node ./cli/stagecraft.mjs capture http://localhost:3000 \
+  --preset keynote-glide \
+  --aspect readme \
+  --prompt "2초에 우측 상단 2배 줌인하고 +340% 지표 배지 추가" \
+  -o ./assets/readme-hero.svg
+
+# Claude Code / Cursor / Codex용 stdio MCP 서버 실행
+node ./cli/stagecraft.mjs mcp
+```
+
+### 3. 테스트 및 빌드 검증
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+---
+
+## 런칭 및 Open-Core 수익화 가이드
+- GitHub 10,000+ Star 달성 런칭 시퀀스 및 서버비 0원 기반 Polar.sh Pro 전환 전략은 [docs/LAUNCH_AND_MONETIZATION.md](./docs/LAUNCH_AND_MONETIZATION.md)에 정리되어 있습니다.

@@ -99,7 +99,9 @@ export function encodeSceneToUrlParam(doc: SceneDocument): string {
 
 export function decodeSceneFromUrlParam(encoded: string): SceneDocument | null {
   try {
-    const raw = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
+    const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+    const raw = atob(padded);
     // Early studio links stored percent-encoded JSON in standard base64.
     if (raw.startsWith('%7B')) return parseSceneJson(decodeURIComponent(raw));
     return parseSceneJson(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(raw, c => c.charCodeAt(0))));

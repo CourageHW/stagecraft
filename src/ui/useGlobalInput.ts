@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { isEditableTarget } from '../state/format';
 import { actions, studioStore } from '../state/useStudioStore';
+import { directorUi, isInsideDirectorPanel } from './DirectorPanel';
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
 
@@ -77,12 +78,23 @@ export function useGlobalInput() {
         actions.redo();
         return;
       }
+      if (mod && key === 'k' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (e.repeat || s.exportOpen) return;
+        const d = directorUi.getState();
+        // Closed → open + focus. Open but focus elsewhere → focus. Focus inside → close.
+        if (d.open && isInsideDirectorPanel(e.target)) directorUi.setOpen(false);
+        else directorUi.focusComposer();
+        return;
+      }
       if (mod && key === 'e') {
         e.preventDefault();
         actions.setExportOpen(!s.exportOpen);
         return;
       }
-      if (mod || e.altKey || isEditableTarget(e.target) || s.exportOpen) return;
+      // Single-key shortcuts (Space, Delete, T, K…) stand down while typing and
+      // anywhere inside the AI Director rail (buttons, checkboxes, chat).
+      if (mod || e.altKey || isEditableTarget(e.target) || isInsideDirectorPanel(e.target) || s.exportOpen) return;
 
       switch (e.key) {
         case ' ':

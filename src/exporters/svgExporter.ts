@@ -80,7 +80,7 @@ function overlayArt(item: HookOverlayItem, idx: number, samples: Sample[], anima
   const ink = color(item.accentColor, '#8beaaf');
   const scale = Math.min(width / (width < height ? 420 : 950), height / 500);
   const search = item.kind === 'search-bar', metric = item.kind === 'metric-badge', pill = item.kind === 'callout-pill';
-  const w = search ? 384 : pill ? Math.min(380, Math.max(120, 66 + item.title.length * 8)) : metric ? 286 : 356;
+  const w = search ? 384 : pill ? Math.min(440, Math.max(140, 76 + item.title.length * 9.5)) : metric ? 286 : 356;
   const h = metric ? 120 : search || pill ? 48 : 78;
   animate(id, states.map(o => `opacity:${n(o?.opacity ?? 0)};transform:translateY(${n((o?.translateY ?? 0) * scale)}px) scale(${n((o?.scale ?? 1) * scale)})`));
   let art = rect(0, 0, w, h, pill ? 24 : 14, 'url(#sc-panel)', 'stroke="#778190" stroke-opacity=".58"');

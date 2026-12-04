@@ -56,7 +56,7 @@ function dashboard(bench?: 'before' | 'after') {
 
 function mobile() {
   return label(25, 64, 'FOLIO  /  FINANCE', 12, '#95a69e', 650, 'letter-spacing="2"') +
-    label(25, 116, 'Your balance', 27, '#fcfffd', 550) + label(23, 172, '$24,864.80', 54, '#fcfffd', 700) +
+    label(25, 116, 'Your balance', 27, '#fcfffd', 550) + label(23, 168, '$24,864.80', 44, '#fcfffd', 700) +
     rect(25, 203, 310, 178, 20, 'url(#sc-card)') + label(46, 242, 'FOLIO', 16, '#103a2e', 750, 'letter-spacing="2"') +
     label(46, 328, '••••   4821', 25, '#103a2e', 650) + label(46, 357, 'STUDIO ACCOUNT', 11, '#245847', 650) +
     label(25, 435, 'Cash flow', 23, '#fff', 600) + label(247, 434, '+18.6%', 16, '#71dfae', 600) +
@@ -118,5 +118,5 @@ export async function slideArt(slide: SlideMedia, width: number, height: number)
     case 'benchmark-after': art = dashboard('after'); break;
     default: art = dashboard(); break;
   }
-  return `<svg width="${n(width)}" height="${n(height)}" viewBox="0 0 ${phone ? '360 740' : '960 560'}" preserveAspectRatio="xMidYMid slice"><rect width="100%" height="100%" fill="#11151c"/>${art}</svg>`;
+  return `<svg width="${n(width)}" height="${n(height)}" viewBox="0 0 ${phone ? '360 740' : '960 560'}" preserveAspectRatio="xMidYMid meet"><rect x="-300" y="-300" width="1600" height="1400" fill="#11151c"/>${art}</svg>`;
 }
