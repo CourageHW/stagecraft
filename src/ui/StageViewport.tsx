@@ -11,6 +11,7 @@ import {
 import { Camera, Crosshair, Pause, Play, Repeat, RotateCcw } from 'lucide-react';
 import {
   ASPECT_DIMENSIONS,
+  isVideoSource,
   preloadSceneImages,
   renderSceneFrame,
   type ImageCacheMap,
@@ -204,8 +205,18 @@ export function StageViewport() {
         actions.setTime(t);
       }
 
+      const activeSrc = cacheRef.current.get(s.doc.activeSlideId);
+      const hasLiveVideo = isVideoSource(activeSrc);
+      if (hasLiveVideo) {
+        if (s.isPlaying && activeSrc.paused && activeSrc.readyState >= 2) {
+          activeSrc.play().catch(() => {});
+        } else if (!s.isPlaying && !activeSrc.paused) {
+          activeSrc.pause();
+        }
+      }
+
       const { pxW, pxH } = sizeRef.current;
-      if (pxW > 0 && (dirtyRef.current || s.doc !== lastDoc || t !== lastTime)) {
+      if (pxW > 0 && (dirtyRef.current || hasLiveVideo || s.doc !== lastDoc || t !== lastTime)) {
         dirtyRef.current = false;
         lastDoc = s.doc;
         lastTime = t;

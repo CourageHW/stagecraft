@@ -1,4 +1,4 @@
-import { computeExportDimensions, preloadSceneImages, renderSceneFrame } from '../core';
+import { computeExportDimensions, isVideoSource, preloadSceneImages, renderSceneFrame, syncVideoSlideTime } from '../core';
 import type { SceneDocument, VideoExportOptions, VideoExportResult } from '../core';
 import { createSurface, filenameFor } from './exportUtils';
 
@@ -42,7 +42,7 @@ async function createMuxer(format: Format, config: VideoEncoderConfig, frameRate
 
 interface FrameLoop {
   canvas: HTMLCanvasElement;
-  render: (index: number) => void;
+  render: (index: number) => void | Promise<void>;
   fps: number;
   frames: number;
   options: VideoExportOptions;
@@ -70,7 +70,7 @@ async function encodeFrames(loop: FrameLoop, config: VideoEncoderConfig) {
     for (let index = 0; index < frames; index++) {
       options.signal?.throwIfAborted();
       if (failure) throw failure;
-      render(index);
+      await render(index);
       const frame = new VideoFrame(canvas, { timestamp: timestamp(index), duration: timestamp(index + 1) - timestamp(index) });
       try { encoder.encode(frame, { keyFrame: index % (2 * fps) === 0 }); }
       finally { frame.close(); }
@@ -114,7 +114,7 @@ async function recordStream(loop: FrameLoop, bitrate: number) {
       for (let i = 0; i < frames; i++) {
         options.signal?.throwIfAborted();
         if (recorder?.state === 'inactive') throw new Error('Video recorder stopped early.');
-        render(i);
+        await render(i);
         if (i + 1 < frames) options.onProgress?.((i + 1) / frames, i + 1, frames);
         await pause(Math.max(0, start + (i + 1) * 1000 / fps - performance.now()));
       }
@@ -144,9 +144,18 @@ export async function exportSceneVideo(doc: SceneDocument, options: VideoExportO
     preloadSceneImages(doc), selectEncoder(format, width, height, fps, BITRATES[resolution]),
   ]), signal);
   const { canvas, ctx } = createSurface(width, height);
+  const videoEntries = doc.slides
+    .map((slide) => ({ slide, source: imageCache.get(slide.id) }))
+    .filter((entry): entry is { slide: typeof doc.slides[number]; source: HTMLVideoElement } => isVideoSource(entry.source));
   const loop: FrameLoop = {
     canvas, fps, frames, options,
-    render: index => { renderSceneFrame(ctx, doc, index / fps, { width, height, imageCache, quality: 'export' }); },
+    render: async (index) => {
+      const t = index / fps;
+      if (videoEntries.length > 0) {
+        await Promise.all(videoEntries.map(({ slide, source }) => syncVideoSlideTime(source, slide, t, true)));
+      }
+      renderSceneFrame(ctx, doc, t, { width, height, imageCache, quality: 'export' });
+    },
   };
   try {
     const blob = config ? await encodeFrames(loop, config) : await recordStream(loop, BITRATES[resolution]);

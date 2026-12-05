@@ -2,6 +2,7 @@ import { isLightBackdrop, renderBackground, withAlpha } from './backgrounds';
 import { createSurface, type PaintContext, type Surface } from './canvas';
 import { drawChassis, drawDeviceMesh, drawRimGlint, getDeviceTexture, outline, polygon, sampleScreenTone } from './device';
 import { evaluateSceneAtTime } from './evaluator';
+import { isVideoSource, renderLivingMotionFx, syncVideoSlideTime } from './livingMotion';
 import { frostedBadge, renderOverlay } from './overlays';
 import { getProceduralSlideCanvas } from './proceduralScreens';
 import { createDeviceProjection, type DeviceProjection } from './projection3d';
@@ -296,8 +297,12 @@ export function renderSceneFrame(c: PaintContext, doc: SceneDocument, timeSec: n
   const slide = doc.slides.find(s => s.id === doc.activeSlideId) ?? doc.slides[0];
   function textureFor(s?: SlideMedia) {
     let source = s && options.imageCache?.get(s.id);
+    const fallbackSource = s ? options.imageCache?.get(`${s.id}::poster`) : undefined;
+    if (s && isVideoSource(source) && options.quality !== 'export') {
+      void syncVideoSlideTime(source, s, state.timeSec, false);
+    }
     if (!source && s?.kind === 'procedural') source = getProceduralSlideCanvas(s.proceduralTheme ?? 'saas-analytics', s.naturalWidth, s.naturalHeight);
-    return getDeviceTexture(doc, s, source, p.layout);
+    return getDeviceTexture(doc, s, source, p.layout, fallbackSource);
   }
   const texture = textureFor(slide);
   const unit = Math.max(.35, Math.min(width, height) / 650);
@@ -334,6 +339,7 @@ export function renderSceneFrame(c: PaintContext, doc: SceneDocument, timeSec: n
       const second = doc.slides.find(s => s.id === o.item.secondarySlideId);
       if (second) { compare(c, p, o, textureFor(second), steps); wipes.push(o); }
     }
+    renderLivingMotionFx(c, p, doc.livingMotion, state.timeSec, unit);
     material(c, p, doc, state.camera);
     for (const o of wipes) wipeBeam(c, p, o, unit, state.timeSec, state.camera.zoom);
     c.restore();

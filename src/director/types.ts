@@ -6,6 +6,7 @@ import type {
   DeviceFrameStyle,
   HookOverlayItem,
   HookOverlayKind,
+  LivingMotionKind,
   OverlayIconId,
   SceneDocument,
   SpringPresetId,
@@ -108,6 +109,11 @@ export type SceneOperation =
       springPreset: Exclude<SpringPresetId, 'custom'>;
     }
   | {
+      type: 'set_living_motion';
+      kind: LivingMotionKind;
+      intensity?: number;
+    }
+  | {
       type: 'apply_storyboard';
       cameraTrack: Omit<CameraKeyframe, 'id'>[];
       cursorTrack?: Omit<CursorKeyframe, 'id'>[];
@@ -128,6 +134,10 @@ export interface DirectorResponse {
   suggestions: string[];
   providerUsed: DirectorProviderId;
   usedVision: boolean;
+  videoMotionSuggestion?: {
+    prompt: string;
+    livingKind: LivingMotionKind;
+  };
 }
 
 export interface DirectorMessage {

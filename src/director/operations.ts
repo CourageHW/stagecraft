@@ -603,6 +603,26 @@ export function applySceneOperations(input: SceneDocument, ops: SceneOperation[]
         appliedLabels.push(`Springs → ${cap(preset)} (${doc.cameraTrack.length} keyframes)`);
         break;
       }
+      case 'set_living_motion': {
+        const allowed = new Set(['none', 'steam-pour', 'studio-caustics', 'ambient-cinematic']);
+        const kind = typeof op.kind === 'string' && allowed.has(op.kind) ? op.kind : null;
+        if (!kind) {
+          warnings.push(`Unknown living motion "${String(op.kind)}".`);
+          break;
+        }
+        const intensity = typeof op.intensity === 'number' && Number.isFinite(op.intensity)
+          ? Math.max(0, Math.min(1, op.intensity))
+          : (doc.livingMotion?.intensity ?? 0.8);
+        doc.livingMotion = { kind: kind as NonNullable<SceneDocument['livingMotion']>['kind'], intensity };
+        const names: Record<string, string> = {
+          none: 'Off',
+          'steam-pour': 'Steam & Pour',
+          'studio-caustics': 'Studio Caustics',
+          'ambient-cinematic': 'Cinema Dust',
+        };
+        appliedLabels.push(`Living FX → ${names[kind]}`);
+        break;
+      }
       case 'apply_storyboard': {
         const d = doc.durationSec;
         const camRaw = Array.isArray(op.cameraTrack) ? (op.cameraTrack as Record<string, unknown>[]) : [];

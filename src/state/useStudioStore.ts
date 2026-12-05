@@ -10,6 +10,7 @@ import {
   type CursorKeyframe,
   type HookOverlayItem,
   type HookOverlayKind,
+  type LivingMotionKind,
   type Point2D,
   type ProceduralThemeId,
   type SceneDocument,
@@ -17,6 +18,7 @@ import {
   type SpringPresetId,
   type TemplateId,
 } from '../core';
+import { extractVideoPosterAndMeta, type VideoGenResult } from '../director';
 import { decodeSceneFromUrlParam } from '../exporters';
 import { formatTimecode, readImageFile } from './format';
 import {
@@ -310,15 +312,15 @@ export const actions = {
     const fresh = safeTemplateScene(templateId);
     const current = state.doc;
     const active = current.slides.find((s) => s.id === current.activeSlideId);
-    // Keep a user screenshot on stage when hopping between templates.
-    const keepImage = active?.kind === 'image' && templateId !== 'before-after-wipe';
+    // Keep a user screenshot or video on stage when hopping between templates.
+    const keepImage = (active?.kind === 'image' || active?.kind === 'video') && templateId !== 'before-after-wipe';
     const next =
       keepImage && active
         ? { ...fresh, slides: [...fresh.slides, active], activeSlideId: active.id }
         : fresh;
     commit(() => next);
     setState({ timeSec: 0, selection: null, isPlaying: true });
-    toast(`${getTemplateMeta(templateId).name}`, 'info', keepImage ? 'Your screenshot stays on stage' : undefined);
+    toast(`${getTemplateMeta(templateId).name}`, 'info', keepImage ? 'Your media stays on stage' : undefined);
   },
   setAspect(aspectRatio: AspectRatioPreset) {
     commit((d) => (d.aspectRatio === aspectRatio ? d : { ...d, aspectRatio }));
@@ -329,6 +331,9 @@ export const actions = {
 
   /* --- media --- */
   async uploadImage(file: File) {
+    if (file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)) {
+      return actions.uploadVideo(file);
+    }
     try {
       const { dataUrl, naturalWidth, naturalHeight } = await readImageFile(file);
       const slide: SlideMedia = {
@@ -344,6 +349,58 @@ export const actions = {
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Image upload failed', 'error');
     }
+  },
+  async uploadVideo(file: File) {
+    try {
+      const videoUrl = URL.createObjectURL(file);
+      const meta = await extractVideoPosterAndMeta(videoUrl, '', 1280, 720);
+      const slide: SlideMedia = {
+        id: uid('video'),
+        label: file.name ? file.name.replace(/\.[a-z0-9]+$/i, '') : 'Uploaded video',
+        kind: 'video',
+        videoUrl,
+        posterDataUrl: meta.posterDataUrl,
+        videoDurationSec: meta.durationSec,
+        videoLoop: true,
+        videoPlaybackRate: 1,
+        naturalWidth: meta.naturalWidth,
+        naturalHeight: meta.naturalHeight,
+      };
+      commit((d) => addImageSlide(d, slide));
+      setState({ timeSec: 0, isPlaying: true });
+      toast('Living video on 3D stage', 'success', `${meta.naturalWidth} × ${meta.naturalHeight} · ${meta.durationSec.toFixed(1)}s`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Video upload failed', 'error');
+    }
+  },
+  attachGeneratedVideo(result: VideoGenResult, label = 'AI Living Video') {
+    const slide: SlideMedia = {
+      id: uid('ai-video'),
+      label,
+      kind: 'video',
+      videoUrl: result.videoUrl,
+      posterDataUrl: result.posterDataUrl,
+      videoDurationSec: result.durationSec,
+      videoLoop: true,
+      videoPlaybackRate: 1,
+      naturalWidth: result.naturalWidth,
+      naturalHeight: result.naturalHeight,
+    };
+    commit((d) => addImageSlide(d, slide));
+    setState({ timeSec: 0, isPlaying: true });
+    toast('AI video live on 3D stage', 'success', `${result.naturalWidth} × ${result.naturalHeight} · ${result.durationSec.toFixed(1)}s`);
+  },
+  setLivingMotion(kind: LivingMotionKind, intensity?: number) {
+    commit(
+      (d) => ({
+        ...d,
+        livingMotion: {
+          kind,
+          intensity: intensity ?? (kind === 'none' ? 0 : d.livingMotion?.intensity || 0.8),
+        },
+      }),
+      'living-motion',
+    );
   },
   setActiveSlide(slideId: string) {
     commit((d) => (d.activeSlideId === slideId ? d : { ...d, activeSlideId: slideId }));

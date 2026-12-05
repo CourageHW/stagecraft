@@ -252,6 +252,52 @@ function studioDefs(stageUnit: number, unit: number, accent: string) {
 <filter id="sc-cursor-shadow" x="-50%" y="-50%" width="200%" height="210%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#050810" flood-opacity=".83"/></filter>`;
 }
 
+function livingMotionSvg(doc: SceneDocument, w: number, h: number, unit: number): string {
+  const cfg = doc.livingMotion;
+  if (!cfg || cfg.kind === 'none' || cfg.intensity <= 0) return '';
+  const k = clamp01(cfg.intensity);
+  const dur = n(Math.max(3, doc.durationSec));
+  if (cfg.kind === 'steam-pour') {
+    const wisps = [0, 1, 2, 3, 4].map((i) => {
+      const bx = w * (0.43 + (i - 2) * 0.045);
+      const sw = w * (0.032 + (i % 2) * 0.014);
+      const d = `M${n(bx)} ${n(h * 0.72)} C${n(bx + sw)} ${n(h * 0.54)} ${n(bx - sw)} ${n(h * 0.34)} ${n(bx + sw * 0.4)} ${n(h * 0.12)}`;
+      const t = n(3.2 + (i % 3) * 0.9);
+      const begin = n(-i * 0.75);
+      return `<path d="${d}" fill="none" stroke="#fff3e2" stroke-width="${n(w * (0.022 + (i % 2) * 0.01))}" stroke-linecap="round" filter="url(#sc-rim-bloom)" opacity="0">
+        <animate attributeName="opacity" values="0;${n(0.22 * k)};${n(0.14 * k)};0" dur="${t}s" begin="${begin}s" repeatCount="indefinite"/>
+        <animateTransform attributeName="transform" type="translate" values="0 ${n(h * 0.06)};${n((i % 2 ? 1 : -1) * w * 0.018)} ${n(-h * 0.08)}" dur="${t}s" begin="${begin}s" repeatCount="indefinite"/>
+      </path>`;
+    }).join('');
+    const pour = `<line x1="${n(w * 0.515)}" y1="${n(h * 0.47)}" x2="${n(w * 0.515)}" y2="${n(h * 0.73)}" stroke="#ffd490" stroke-width="${n(Math.max(2, w * 0.008))}" stroke-linecap="round" opacity="${n(0.28 * k)}">
+      <animate attributeName="opacity" values="${n(0.14 * k)};${n(0.38 * k)};${n(0.14 * k)}" dur="1.8s" repeatCount="indefinite"/>
+    </line>
+    <ellipse cx="${n(w * 0.515)}" cy="${n(h * 0.74)}" rx="${n(w * 0.075)}" ry="${n(h * 0.045)}" fill="#ffc46b" filter="url(#sc-rim-bloom)" opacity="${n(0.22 * k)}">
+      <animate attributeName="opacity" values="${n(0.12 * k)};${n(0.3 * k)};${n(0.12 * k)}" dur="2.4s" repeatCount="indefinite"/>
+    </ellipse>`;
+    return `<g class="sc-living-motion sc-living-steam">${wisps}${pour}</g>`;
+  }
+  if (cfg.kind === 'studio-caustics') {
+    const bands = [0, 1].map((i) => {
+      const tint = i ? '#8ce0ff' : '#ffe6c6';
+      const bw = w * (0.14 + i * 0.05);
+      return `<rect x="${n(-bw)}" y="0" width="${n(bw)}" height="${n(h)}" fill="${tint}" opacity="${n((i ? 0.14 : 0.11) * k)}" filter="url(#sc-rim-bloom)">
+        <animateTransform attributeName="transform" type="translate" values="${n(-w * 0.15)} 0;${n(w * 1.35)} 0" dur="${n(4.6 + i * 1.4)}s" begin="${n(-i * 2.1)}s" repeatCount="indefinite"/>
+      </rect>`;
+    }).join('');
+    return `<g class="sc-living-motion sc-living-caustics">${bands}</g>`;
+  }
+  const motes = [0, 1, 2, 3, 4, 5].map((i) => {
+    const cx = w * (0.14 + ((i * 0.618) % 0.74));
+    const cy = h * (0.2 + ((i * 0.37) % 0.65));
+    return `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n((1.8 + (i % 3) * 0.9) * unit)}" fill="#fff2dd" opacity="0">
+      <animate attributeName="opacity" values="0;${n(0.35 * k)};0" dur="${dur}s" begin="${n(-i * 0.9)}s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 ${n(h * 0.06)};${n((i % 2 ? 1 : -1) * w * 0.025)} ${n(-h * 0.08)}" dur="${dur}s" begin="${n(-i * 0.9)}s" repeatCount="indefinite"/>
+    </circle>`;
+  }).join('');
+  return `<g class="sc-living-motion sc-living-ambient">${motes}</g>`;
+}
+
 export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExportOptions = {}): Promise<SvgExportResult> {
   const aspect = ASPECT_DIMENSIONS[doc.aspectRatio];
   const width = Math.round(options.width ?? (options.height ? options.height * aspect.width / aspect.height : aspect.width));
@@ -352,7 +398,7 @@ export async function exportSceneAnimatedSvg(doc: SceneDocument, options: SvgExp
       label(w - 16 * unit, h - 16 * unit, item.subtitle || '', 12 * unit, 'white', 650, 'text-anchor="end"') + '</g>';
   }
   if (options.responsiveColorScheme !== false) css.push('@media (prefers-color-scheme: light){.device-edge{stroke:#e4e8eb;stroke-opacity:.85}}@media (prefers-color-scheme: dark){.device-edge{stroke:#98a4b1;stroke-opacity:.65}}');
-  let device = depth + chrome(doc, layout) + `<g id="sc-display" clip-path="url(#screen)">${base}${wipes}` +
+  let device = depth + chrome(doc, layout) + `<g id="sc-display" clip-path="url(#screen)">${base}${wipes}${livingMotionSvg(doc, w, h, unit)}` +
     rect(-w * .36, 0, w * .72, h, 0, 'url(#sc-fresnel)', 'class="sc-glass-sweep"') + '</g>' + glint;
   if (doc.deviceFrame === 'iphone-pro') device += dynamicIsland(w, unit);
   device += '<g class="sc-click-origin" fill="none" stroke="#e7fbff">' +

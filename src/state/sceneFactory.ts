@@ -325,7 +325,8 @@ export function sanitizeScene(raw: unknown): SceneDocument | null {
   if (!isObj(raw)) return null;
   const slides = Array.isArray(raw.slides)
     ? (raw.slides as unknown[]).filter(
-        (s): s is SlideMedia => isObj(s) && typeof s.id === 'string' && (s.kind === 'image' || s.kind === 'procedural'),
+        (s): s is SlideMedia =>
+          isObj(s) && typeof s.id === 'string' && (s.kind === 'image' || s.kind === 'procedural' || s.kind === 'video'),
       )
     : [];
   if (slides.length === 0) return null;
@@ -340,6 +341,15 @@ export function sanitizeScene(raw: unknown): SceneDocument | null {
     ...(bgRaw as Partial<BackgroundConfig>),
   };
   const wm = isObj(raw.watermark) ? raw.watermark : {};
+  const lmRaw = isObj(raw.livingMotion) ? raw.livingMotion : null;
+  const lmKinds = new Set(['none', 'steam-pour', 'studio-caustics', 'ambient-cinematic']);
+  const livingMotion =
+    lmRaw && typeof lmRaw.kind === 'string' && lmKinds.has(lmRaw.kind)
+      ? {
+          kind: lmRaw.kind as NonNullable<SceneDocument['livingMotion']>['kind'],
+          intensity: clamp(num(lmRaw.intensity, 0.8), 0, 1),
+        }
+      : undefined;
   const doc: SceneDocument = {
     version: 1,
     id: typeof raw.id === 'string' ? raw.id : uid('scene'),
@@ -378,6 +388,7 @@ export function sanitizeScene(raw: unknown): SceneDocument | null {
             isObj(o) && typeof o.id === 'string' && typeof o.startSec === 'number' && isObj(o.position),
         )
       : [],
+    ...(livingMotion ? { livingMotion } : {}),
     watermark: {
       enabled: typeof wm.enabled === 'boolean' ? wm.enabled : true,
       text: typeof wm.text === 'string' ? wm.text : 'Made with Stagecraft',

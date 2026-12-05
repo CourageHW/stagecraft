@@ -84,12 +84,25 @@ export type ProceduralThemeId =
   | 'benchmark-before'
   | 'benchmark-after';
 
+export type LivingMotionKind = 'none' | 'steam-pour' | 'studio-caustics' | 'ambient-cinematic';
+
+export interface LivingMotionConfig {
+  kind: LivingMotionKind;
+  intensity: number; // 0..1
+}
+
 export interface SlideMedia {
   id: string;
   label: string;
-  kind: 'procedural' | 'image';
+  kind: 'procedural' | 'image' | 'video';
   proceduralTheme?: ProceduralThemeId;
   imageDataUrl?: string;
+  videoUrl?: string;
+  posterDataUrl?: string;
+  videoDurationSec?: number;
+  videoLoop?: boolean;
+  videoPlaybackRate?: number;
+  videoTrimStartSec?: number;
   naturalWidth: number;
   naturalHeight: number;
 }
@@ -190,6 +203,7 @@ export interface SceneDocument {
   cameraTrack: CameraKeyframe[];
   cursorTrack: CursorKeyframe[];
   overlayTrack: HookOverlayItem[];
+  livingMotion?: LivingMotionConfig;
   watermark: {
     enabled: boolean;
     text: string;

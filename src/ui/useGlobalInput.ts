@@ -45,7 +45,9 @@ export function useGlobalInput() {
       e.preventDefault();
       depth = 0;
       actions.setDraggingFile(false);
-      const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith('image/'));
+      const file = Array.from(e.dataTransfer?.files ?? []).find(
+        (f) => f.type.startsWith('image/') || f.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name),
+      );
       if (file) void actions.uploadImage(file);
     };
     window.addEventListener('dragenter', onEnter);

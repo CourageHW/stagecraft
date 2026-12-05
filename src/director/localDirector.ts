@@ -904,6 +904,32 @@ export function runLocalDirector(doc: SceneDocument, prompt: string): DirectorRe
   if (ex.aspect === '9:16') touched.add('reels');
   if (ex.aspect === 'readme') touched.add('readme');
 
+  // 5. Image-to-Video & Living Photo FX intent detection (EN + KO)
+  let videoMotionSuggestion: DirectorResponse['videoMotionSuggestion'];
+  const disableLiving = /(리빙|스팀|김|광택|입자|living|steam|caustic|dust).{0,12}(꺼|끄|제거|없애|off|disable|remove)/i.test(text);
+  const wantSteam = /커피|에스프레소|추출|크레마|스팀|따라지|김이|pour|espresso|crema|steam|brew/i.test(text);
+  const wantCaustics = /광택|빛\s*반사|코스틱|메탈릭|caustic|shimmer|glint|metallic\s*light/i.test(text);
+  const wantAmbient = /먼지|입자|빛\s*번짐|분위기\s*모션|living|cinema\s*dust|light\s*leak|ambient\s*motion/i.test(text);
+  const wantVideoGen = /영상화|영상으로|동영상으로|움직이게|살아\s*움직|비디오\s*생성|image\s*to\s*video|i2v|animate\s+(this\s+)?(photo|image|still)|turn.{0,20}into\s+(a\s+)?video|bring.{0,18}to\s+life|generate\s+(a\s+)?video/i.test(text);
+
+  if (disableLiving) {
+    ops.push({ type: 'set_living_motion', kind: 'none', intensity: 0 });
+  } else if (wantSteam || wantCaustics || wantAmbient || wantVideoGen) {
+    const livingKind = wantSteam
+      ? 'steam-pour'
+      : wantCaustics
+        ? 'studio-caustics'
+        : wantAmbient
+          ? 'ambient-cinematic'
+          : /espresso|coffee|커피|에스프레소/i.test(doc.title)
+            ? 'steam-pour'
+            : 'studio-caustics';
+    ops.push({ type: 'set_living_motion', kind: livingKind, intensity: 0.85 });
+    if (wantVideoGen || wantSteam) {
+      videoMotionSuggestion = { prompt, livingKind };
+    }
+  }
+
   const result = applySceneOperations(doc, ops);
   const ko = ctx.ko;
   const labels = result.appliedLabels;
@@ -926,6 +952,7 @@ export function runLocalDirector(doc: SceneDocument, prompt: string): DirectorRe
     suggestions: suggestionsFor(result.doc, ko, touched),
     providerUsed: 'local',
     usedVision: false,
+    ...(videoMotionSuggestion ? { videoMotionSuggestion } : {}),
   };
 }
 

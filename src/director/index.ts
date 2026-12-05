@@ -7,6 +7,16 @@ import type { DirectorProviderConfig, DirectorResponse, QuickPromptPreset } from
 export { applySceneOperations, cloneScene, DIRECTOR_LIMITS } from './operations';
 export { runLocalDirector } from './localDirector';
 export {
+  VIDEO_GEN_PROVIDERS,
+  craftImageToVideoPrompt,
+  extractVideoPosterAndMeta,
+  generateVideoFromActiveSlide,
+  type VideoGenConfig,
+  type VideoGenProgress,
+  type VideoGenProviderId,
+  type VideoGenResult,
+} from './videoGenerator';
+export {
   PROVIDER_DEFAULTS,
   runByokDirector,
   buildSystemPrompt,
@@ -45,6 +55,12 @@ export const DIRECTOR_QUICK_PROMPTS: QuickPromptPreset[] = [
     label: '릴스 바이럴 자동 연출',
     prompt: '릴스 바이럴 자동 연출해줘',
     badge: 'KO',
+  },
+  {
+    id: 'ko-coffee',
+    label: '커피 추출 & 스팀 영상화',
+    prompt: '커피가 천천히 추출되며 김이 올라오는 영상으로 만들고 2초에 컵으로 1.9배 줌인해줘',
+    badge: 'I2V',
   },
   {
     id: 'ko-zoom',

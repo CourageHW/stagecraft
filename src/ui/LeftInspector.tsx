@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import {
   BACKGROUND_PRESETS,
+  LIVING_MOTION_PRESETS,
   getProceduralSlideCanvas,
   type BackgroundPresetId,
   type DeviceFrameStyle,
   type HookOverlayItem,
   type HookOverlayKind,
+  type LivingMotionKind,
   type OverlayIconId,
   type ProceduralThemeId,
   type SceneDocument,
@@ -131,7 +133,7 @@ function StageTab({ doc }: { doc: SceneDocument }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const active = doc.slides.find((s) => s.id === doc.activeSlideId);
-  const imageSlides = doc.slides.filter((s) => s.kind === 'image');
+  const imageSlides = doc.slides.filter((s) => s.kind === 'image' || s.kind === 'video');
   const showUrl = doc.deviceFrame === 'arc-browser' || doc.deviceFrame === 'macos-dark';
   const [loadingPhoto, setLoadingPhoto] = useState<SamplePhotoId | null>(null);
   const loadSamplePhoto = async (id: SamplePhotoId) => {
@@ -170,7 +172,7 @@ function StageTab({ doc }: { doc: SceneDocument }) {
           }}
         >
           <ImagePlus size={20} />
-          <span className="dropzone__title">Drop screenshot or browse</span>
+          <span className="dropzone__title">Drop photo, screenshot, or MP4</span>
           <span className="dropzone__hint">
             <ClipboardPaste size={12} /> or paste anywhere with <kbd className="sc-kbd">{MOD}</kbd>
             <kbd className="sc-kbd">V</kbd>
@@ -179,7 +181,7 @@ function StageTab({ doc }: { doc: SceneDocument }) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,video/mp4,video/webm,video/quicktime"
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -193,9 +195,11 @@ function StageTab({ doc }: { doc: SceneDocument }) {
             {imageSlides.map((s) => (
               <div key={s.id} className={`slide-chip ${s.id === doc.activeSlideId ? 'is-active' : ''}`}>
                 <button type="button" className="slide-chip__body" onClick={() => actions.setActiveSlide(s.id)} title={s.label}>
-                  <img src={s.imageDataUrl} alt="" draggable={false} />
+                  {(s.imageDataUrl || s.posterDataUrl) ? (
+                    <img src={s.imageDataUrl ?? s.posterDataUrl} alt="" draggable={false} />
+                  ) : null}
                   <span className="slide-chip__meta">
-                    {s.naturalWidth}×{s.naturalHeight}
+                    {s.kind === 'video' ? `VIDEO · ${(s.videoDurationSec ?? 5).toFixed(1)}s` : `${s.naturalWidth}×${s.naturalHeight}`}
                   </span>
                 </button>
                 <button
@@ -238,6 +242,31 @@ function StageTab({ doc }: { doc: SceneDocument }) {
             );
           })}
         </div>
+        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="sc-row__label">Living Photo FX</span>
+          <Pills<LivingMotionKind>
+            size="sm"
+            value={doc.livingMotion?.kind ?? 'none'}
+            onChange={(kind) => actions.setLivingMotion(kind)}
+            ariaLabel="Living photo motion effect"
+            options={LIVING_MOTION_PRESETS.map((p) => ({
+              value: p.id,
+              label: p.id === 'steam-pour' ? 'Steam' : p.id === 'ambient-cinematic' ? 'Dust' : p.label,
+            }))}
+          />
+        </div>
+        {doc.livingMotion && doc.livingMotion.kind !== 'none' && (
+          <Slider
+            label="FX Intensity"
+            value={doc.livingMotion.intensity}
+            min={0.1}
+            max={1}
+            step={0.05}
+            defaultValue={0.8}
+            format={(v) => `${Math.round(v * 100)}%`}
+            onChange={(v) => actions.setLivingMotion(doc.livingMotion!.kind, v)}
+          />
+        )}
       </Section>
 
       <Section

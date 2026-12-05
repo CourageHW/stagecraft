@@ -922,6 +922,7 @@ export function getProceduralSlideCanvas(theme: ProceduralThemeId, width?: numbe
 
 export function getSlideDataUrl(slide: SlideMedia): string {
   if (slide.kind === 'image') return slide.imageDataUrl ?? '';
+  if (slide.kind === 'video') return slide.posterDataUrl ?? slide.imageDataUrl ?? '';
   const theme = slide.proceduralTheme ?? 'saas-analytics';
   const s = size(theme, slide.naturalWidth, slide.naturalHeight);
   const key = [theme, s.width, s.height].join('/');
@@ -944,23 +945,76 @@ export function getSlideDataUrl(slide: SlideMedia): string {
 
 export async function preloadSceneImages(doc: SceneDocument): Promise<ImageCacheMap> {
   if (doc.slides.some(slide => slide.kind === 'procedural')) await settleFonts();
-  const entries = await Promise.all(doc.slides.map(async (slide): Promise<readonly [string, CanvasImageSource] | null> => {
+  const map: ImageCacheMap = new Map();
+  await Promise.all(doc.slides.map(async (slide): Promise<void> => {
     if (slide.kind === 'procedural') {
-      return [slide.id, getProceduralSlideCanvas(slide.proceduralTheme ?? 'saas-analytics', slide.naturalWidth, slide.naturalHeight)];
+      map.set(slide.id, getProceduralSlideCanvas(slide.proceduralTheme ?? 'saas-analytics', slide.naturalWidth, slide.naturalHeight));
+      return;
     }
-    if (!slide.imageDataUrl) return null;
+    if (slide.kind === 'video') {
+      const posterUrl = slide.posterDataUrl ?? slide.imageDataUrl;
+      let posterImg: HTMLImageElement | null = null;
+      if (posterUrl && typeof Image !== 'undefined') {
+        posterImg = await new Promise<HTMLImageElement | null>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = posterUrl;
+        });
+        if (posterImg) map.set(`${slide.id}::poster`, posterImg);
+      }
+      if (slide.videoUrl && typeof document !== 'undefined') {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        if (/^https?:/i.test(slide.videoUrl)) video.crossOrigin = 'anonymous';
+        video.preload = 'auto';
+        video.loop = slide.videoLoop !== false;
+        const loaded = await new Promise<HTMLVideoElement | null>((resolve) => {
+          let done = false;
+          const finish = (v: HTMLVideoElement | null) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(v);
+          };
+          const timer = setTimeout(() => finish(video.readyState >= 2 && video.videoWidth > 0 ? video : null), 4500);
+          const readyCheck = () => {
+            if (video.readyState >= 2 && video.videoWidth > 0) finish(video);
+          };
+          video.onloadeddata = readyCheck;
+          video.oncanplay = readyCheck;
+          video.onerror = () => finish(null);
+          video.src = slide.videoUrl!;
+          try {
+            video.load();
+          } catch {
+            finish(null);
+          }
+        });
+        if (loaded) {
+          map.set(slide.id, loaded);
+          return;
+        }
+      }
+      if (posterImg) map.set(slide.id, posterImg);
+      return;
+    }
+    if (!slide.imageDataUrl) return;
     if (typeof Image !== 'undefined') {
       const img = new Image();
-      return new Promise(resolve => {
-        img.onload = () => resolve([slide.id, img]);
+      const loaded = await new Promise<HTMLImageElement | null>(resolve => {
+        img.onload = () => resolve(img);
         img.onerror = () => resolve(null);
         img.src = slide.imageDataUrl!;
       });
+      if (loaded) map.set(slide.id, loaded);
+      return;
     }
     try {
       const blob = await (await fetch(slide.imageDataUrl)).blob();
-      return [slide.id, await createImageBitmap(blob)];
-    } catch { return null; }
+      map.set(slide.id, await createImageBitmap(blob));
+    } catch { /* ignore */ }
   }));
-  return new Map(entries.filter(entry => entry !== null));
+  return map;
 }

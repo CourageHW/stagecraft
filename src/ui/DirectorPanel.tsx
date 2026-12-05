@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
+  Film,
   KeyRound,
   LoaderCircle,
   Lock,
@@ -20,10 +21,15 @@ import type { SceneDocument } from '../core';
 import {
   DIRECTOR_QUICK_PROMPTS,
   PROVIDER_DEFAULTS,
+  VIDEO_GEN_PROVIDERS,
   directScene,
+  generateVideoFromActiveSlide,
   type DirectorMessage,
   type DirectorProviderConfig,
   type DirectorProviderId,
+  type VideoGenConfig,
+  type VideoGenProgress,
+  type VideoGenProviderId,
 } from '../director';
 import { actions, studioStore, toast, useStudio, type Selection } from '../state/useStudioStore';
 import { MOD } from './controls';
@@ -250,6 +256,43 @@ interface ChatMessage extends DirectorMessage {
   reverted?: boolean;
   cancelled?: boolean;
   retryPrompt?: string;
+  videoMotionPrompt?: string;
+}
+
+const VIDEO_STORAGE_KEY = 'stagecraft.videoGen.config';
+const VIDEO_PROVIDER_IDS: VideoGenProviderId[] = ['gemini-veo', 'fal-ai', 'custom'];
+
+function loadVideoConfig(): VideoGenConfig {
+  const fallback: VideoGenConfig = {
+    provider: 'gemini-veo',
+    apiKey: '',
+    model: VIDEO_GEN_PROVIDERS['gemini-veo'].defaultModel,
+    customEndpoint: 'http://localhost:8188/stagecraft/i2v',
+    durationSec: 5,
+  };
+  try {
+    const raw = window.localStorage.getItem(VIDEO_STORAGE_KEY);
+    if (!raw) return fallback;
+    const p = JSON.parse(raw) as Partial<VideoGenConfig>;
+    const provider = p.provider && VIDEO_PROVIDER_IDS.includes(p.provider) ? p.provider : 'gemini-veo';
+    return {
+      provider,
+      apiKey: typeof p.apiKey === 'string' ? p.apiKey : '',
+      model: typeof p.model === 'string' && p.model ? p.model : VIDEO_GEN_PROVIDERS[provider].defaultModel,
+      customEndpoint: typeof p.customEndpoint === 'string' ? p.customEndpoint : fallback.customEndpoint,
+      durationSec: typeof p.durationSec === 'number' ? p.durationSec : 5,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveVideoConfig(cfg: VideoGenConfig) {
+  try {
+    window.localStorage.setItem(VIDEO_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    /* ignore quota errors */
+  }
 }
 
 let msgSeq = 0;
@@ -303,6 +346,18 @@ export function DirectorPanel() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [videoCfg, setVideoCfg] = useState<VideoGenConfig>(() => loadVideoConfig());
+  const [videoProgress, setVideoProgress] = useState<VideoGenProgress | null>(null);
+  const updateVideoCfg = (patch: Partial<VideoGenConfig>) => {
+    setVideoCfg((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.provider && patch.provider !== prev.provider && !patch.model) {
+        next.model = VIDEO_GEN_PROVIDERS[patch.provider].defaultModel;
+      }
+      saveVideoConfig(next);
+      return next;
+    });
+  };
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -402,6 +457,7 @@ export function DirectorPanel() {
             usedVision: res.usedVision,
             timestamp: Date.now(),
             docAfter,
+            videoMotionPrompt: res.videoMotionSuggestion?.prompt,
           },
         ]);
       } catch (err) {
@@ -437,6 +493,72 @@ export function DirectorPanel() {
   );
 
   const cancel = () => abortRef.current?.abort();
+
+  const animatePhotoToVideo = useCallback(
+    async (motionPrompt: string) => {
+      if (busy) return;
+      const vMeta = VIDEO_GEN_PROVIDERS[videoCfg.provider];
+      const effectiveKey =
+        videoCfg.apiKey.trim() ||
+        (videoCfg.provider === 'gemini-veo' && cfg.provider === 'gemini' ? cfg.apiKey.trim() : '');
+      if (vMeta.requiresKey && !effectiveKey) {
+        setSettingsOpen(true);
+        toast(
+          `${vMeta.label} API key needed`,
+          'info',
+          'Add your Veo / fal.ai key in settings, or drop any .mp4 directly onto the stage',
+        );
+        return;
+      }
+      setBusy(true);
+      setVideoProgress({ stage: 'preparing', percent: 5, message: 'Preparing source photo…' });
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      try {
+        const res = await generateVideoFromActiveSlide(
+          studioStore.getState().doc,
+          motionPrompt,
+          { ...videoCfg, apiKey: effectiveKey },
+          (p) => setVideoProgress(p),
+          ctrl.signal,
+        );
+        actions.attachGeneratedVideo(res, `${vMeta.label.split(' ')[0]} Video`);
+        setMessages((m) => [
+          ...m,
+          {
+            id: mid(),
+            role: 'assistant',
+            text: `Generated a ${res.durationSec.toFixed(1)}s living video via ${vMeta.label} and placed it on the 3D stage.`,
+            appliedLabels: [`+ Living Video (${res.naturalWidth}×${res.naturalHeight})`, `Provider → ${vMeta.label}`],
+            suggestions: ['Zoom 1.9x into center at 2s', 'Switch to 9:16 Reels'],
+            timestamp: Date.now(),
+            docAfter: studioStore.getState().doc,
+          },
+        ]);
+      } catch (err) {
+        const aborted = ctrl.signal.aborted || (err instanceof DOMException && err.name === 'AbortError');
+        if (!aborted) {
+          const text = err instanceof Error ? err.message : 'Image-to-Video generation failed.';
+          toast('Video generation failed', 'error', text);
+          setMessages((m) => [
+            ...m,
+            {
+              id: mid(),
+              role: 'assistant',
+              text,
+              error: true,
+              timestamp: Date.now(),
+            },
+          ]);
+        }
+      } finally {
+        if (abortRef.current === ctrl) abortRef.current = null;
+        setVideoProgress(null);
+        setBusy(false);
+      }
+    },
+    [busy, cfg.apiKey, cfg.provider, videoCfg],
+  );
 
   const revert = (msg: ChatMessage) => {
     if (!msg.docAfter || studioStore.getState().doc !== msg.docAfter) return;
@@ -604,6 +726,63 @@ export function DirectorPanel() {
                 </label>
               </div>
             )}
+            <div className="director__fields" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: '#a1a1aa', marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#e4e4e7' }}>
+                  <Film size={11} /> Image-to-Video (BYOK)
+                </span>
+                <span className="mono" style={{ fontSize: 10 }}>Veo · fal.ai · ComfyUI</span>
+              </div>
+              <div className="director__providers" role="radiogroup" aria-label="Video provider">
+                {VIDEO_PROVIDER_IDS.map((vid) => (
+                  <button
+                    key={vid}
+                    type="button"
+                    role="radio"
+                    aria-checked={videoCfg.provider === vid}
+                    className={`director__prov ${videoCfg.provider === vid ? 'is-active' : ''}`}
+                    onClick={() => updateVideoCfg({ provider: vid })}
+                  >
+                    {vid === 'gemini-veo' ? 'Veo' : vid === 'fal-ai' ? 'fal.ai' : 'Custom'}
+                  </button>
+                ))}
+              </div>
+              <label className="director__field">
+                <span>
+                  <KeyRound size={11} /> Video API key
+                </span>
+                <input
+                  type={showKey ? 'text' : 'password'}
+                  value={videoCfg.apiKey}
+                  placeholder={VIDEO_GEN_PROVIDERS[videoCfg.provider].keyPlaceholder}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => updateVideoCfg({ apiKey: e.target.value })}
+                />
+              </label>
+              <label className="director__field">
+                <span>Video model</span>
+                <input
+                  type="text"
+                  value={videoCfg.model}
+                  placeholder={VIDEO_GEN_PROVIDERS[videoCfg.provider].defaultModel}
+                  spellCheck={false}
+                  onChange={(e) => updateVideoCfg({ model: e.target.value })}
+                />
+              </label>
+              {videoCfg.provider === 'custom' && (
+                <label className="director__field">
+                  <span>Endpoint URL</span>
+                  <input
+                    type="text"
+                    value={videoCfg.customEndpoint ?? ''}
+                    placeholder="http://localhost:8188/stagecraft/i2v"
+                    spellCheck={false}
+                    onChange={(e) => updateVideoCfg({ customEndpoint: e.target.value })}
+                  />
+                </label>
+              )}
+            </div>
             <p className="director__privacy">
               <Lock size={10} /> Stored locally in your browser · $0 server
             </p>
@@ -658,11 +837,20 @@ export function DirectorPanel() {
                   onRevert={() => revert(m)}
                   onReapply={() => reapply(m)}
                   onPrompt={(p) => void send(p)}
+                  onAnimateVideo={(p) => void animatePhotoToVideo(p)}
                 />
               ),
             )
           )}
-          {busy && (
+          {videoProgress && (
+            <div className="dmsg dmsg--assistant dmsg--thinking" role="status">
+              <LoaderCircle size={13} className="spin" />
+              <span>
+                {videoProgress.message} ({videoProgress.percent}%)
+              </span>
+            </div>
+          )}
+          {busy && !videoProgress && (
             <div className="dmsg dmsg--assistant dmsg--thinking">
               <LoaderCircle size={13} className="director__spin" />
               <span>
@@ -733,6 +921,7 @@ function AssistantMessage({
   onRevert,
   onReapply,
   onPrompt,
+  onAnimateVideo,
 }: {
   msg: ChatMessage;
   busy: boolean;
@@ -741,6 +930,7 @@ function AssistantMessage({
   onRevert: () => void;
   onReapply: () => void;
   onPrompt: (p: string) => void;
+  onAnimateVideo: (p: string) => void;
 }) {
   const labels = msg.appliedLabels ?? [];
   const tone = msg.error ? 'error' : msg.cancelled ? 'muted' : '';
@@ -793,6 +983,17 @@ function AssistantMessage({
           {msg.retryPrompt && (
             <button type="button" className="dmsg__btn" disabled={busy} onClick={() => onPrompt(msg.retryPrompt!)}>
               <RotateCcw size={11} /> Retry
+            </button>
+          )}
+          {msg.videoMotionPrompt && (
+            <button
+              type="button"
+              className="dmsg__btn"
+              disabled={busy}
+              style={{ color: '#fb923c', borderColor: 'rgba(249,115,22,0.45)' }}
+              onClick={() => onAnimateVideo(msg.videoMotionPrompt!)}
+            >
+              <Film size={11} /> Generate AI Video (Veo/fal)
             </button>
           )}
         </div>

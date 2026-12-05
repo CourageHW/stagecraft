@@ -2,9 +2,9 @@
 
 # Stagecraft
 
-**Turn flat screenshots, UIs, and product moments into Apple-keynote 3D motion videos (60fps MP4/WebM) and GitHub-safe zero-JS animated SVGs — right in your browser & CLI.**
+**Turn flat screenshots, real photos, and AI video clips into Apple-keynote 3D motion commercials (60fps MP4/WebM) and GitHub-safe zero-JS animated SVGs — right in your browser & CLI.**
 
-*`Screen Studio` + `Rotato` + `Shots.so`, open-source, cross-platform, with zero recording and zero server cost.*
+*`Screen Studio` + `Rotato` + `Shots.so` + `BYOK Image-to-Video`, open-source, cross-platform, with zero recording and zero server cost.*
 
 <p>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-f97316?style=flat-square" alt="MIT License" /></a>
@@ -44,7 +44,8 @@ Recording clean product demos is painful — cursors jitter, notifications leak 
 | **60fps 4K MP4 / WebM via WebCodecs** | ✅ | ✅ | ✅ | ❌ | GIF/MP4 |
 | **Marketing Hooks (iOS Push, Search, Metrics, Wipe)** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Headless CLI, stdio MCP Server & Claude Plugin** | ✅ | ❌ | ❌ | ❌ | CLI only |
-| **Built-in AI Director Chat (Zero-Key + BYOK Vision)** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Built-in AI Director Chat (Zero-Key + BYOK Vision & I2V)** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Image → Living Video (MP4/WebM + Living FX + Veo/fal)** | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Price & Cloud Server Cost** | **MIT Free / $0 infra** | $229 | $80+/yr | Freemium | Free |
 
 ---
@@ -69,9 +70,13 @@ Recording clean product demos is painful — cursors jitter, notifications leak 
 
 ---
 
-## Real Photo → 3D Product Commercial (Not Just UI Mockups)
+## Real Photo → Living Video & 3D Commercials (Not Just UI Mockups)
 
-Stagecraft works with **any real photograph** — e-commerce products, architecture, cafés, portfolios, or lifestyle shots. Drop a single flat photo (or click **Headphones Ad** / **Espresso Ad** in the studio) and Stagecraft wraps it in floating optical glass, 3D cinema camera glides, specular light sweeps, and frosted spec/review badges:
+Stagecraft works with **any real photograph or video clip** — e-commerce products, cafés, architecture, hardware, or AI-generated footage (Veo, Sora, Kling, Runway).
+
+- **Zero-Key Living Photo FX**: Drop a single flat photo and turn on `Steam & Pour` (rising volumetric vapor & golden extraction shimmer), `Studio Caustics` (metallic light waves & micro-glints), or `Cinema Dust` (warm light leaks & drifting bokeh) — rendered across live 60fps preview, WebCodecs MP4/WebM export, and ~100 KB GitHub-safe SVG.
+- **Native Video Clips on the 3D Stage**: Drag and drop any `.mp4`, `.webm`, or `.mov` clip directly onto the floating glass / iPhone / macOS stage. Stagecraft plays it at 60fps in real time and deterministically seeks frame-by-frame during WebCodecs 4K export.
+- **BYOK Image-to-Video inside AI Director (`⌘K`)**: Type *"Make the espresso pour with rising steam"* (or Korean *"커피가 추출되면서 스팀이 올라오게 해줘"*) — AI Director instantly applies Living FX + macro camera choreography, writes an optimized I2V prompt, and offers a **1-click `Generate AI Video (Veo / fal)`** action powered by your own **Google Gemini Veo**, **fal.ai (Kling v2 / Wan 2.1 / Luma)**, or **Custom / ComfyUI** endpoint (`localStorage` only, $0 server cost, 1-click Undo).
 
 <table>
   <tr>
@@ -87,7 +92,7 @@ Stagecraft works with **any real photograph** — e-commerce products, architect
     <td align="center">
       <img src="./assets/photo-headphones-demo.svg" alt="Animated 3D Headphones Commercial SVG" width="100%" />
       <br />
-      <sub>▲ Live 3D floating glass + macro zoom + glass reflection sweep + spec &amp; review callouts</sub>
+      <sub>▲ Live 3D floating glass + Studio Caustics + macro zoom + glass reflection sweep + spec &amp; review callouts</sub>
     </td>
   </tr>
   <tr>
@@ -99,15 +104,15 @@ Stagecraft works with **any real photograph** — e-commerce products, architect
     <td align="center">
       <img src="./assets/photo-espresso-demo.svg" alt="Animated 3D Espresso Commercial SVG" width="100%" />
       <br />
-      <sub>▲ Live warm studio cyclorama + crema macro dive + floating editorial badges</sub>
+      <sub>▲ Live warm studio cyclorama + Steam &amp; Pour FX + crema macro dive + floating editorial badges</sub>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="./assets/studio-photo-mode.png" alt="Stagecraft Studio Real Photo Commercial Mode" width="100%" />
+  <img src="./assets/studio-photo-mode.png" alt="Stagecraft Studio Real Photo & Living Video Mode" width="100%" />
   <br />
-  <sub>▲ 1-click <strong>Real Photo Commercials</strong> inside Stagecraft Studio — export to 4K 60fps MP4/WebM for Reels, Shorts &amp; Ads or ~100 KB animated SVG.</sub>
+  <sub>▲ 1-click <strong>Real Photo Commercials</strong>, <strong>Living Photo FX</strong>, native <code>MP4/WebM</code> stage playback, and <strong>BYOK AI Video (Veo / fal.ai)</strong> right inside the AI Director — export to 4K 60fps MP4/WebM or ~100 KB animated SVG.</sub>
 </p>
 
 ---
@@ -219,7 +224,7 @@ Add Stagecraft to `.mcp.json` (or Cursor / Codex MCP settings):
 
 ```bash
 npm run typecheck   # Strict TypeScript check
-npm test            # 142 tests across core physics, 3D homography, exporters, AI Director & stdio MCP
+npm test            # 157 tests across core physics, 3D homography, living video FX, exporters, AI Director & stdio MCP
 npm run build       # Production Vite bundle
 ```
 

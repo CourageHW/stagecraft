@@ -56,13 +56,24 @@ export function parseSceneJson(json: string): SceneDocument {
   strings(watermark, ['text'], 'watermark');
   choice(watermark.enabled, [true, false], 'watermark.enabled');
   const slides = items(doc, 'slides', (s, path) => {
-    choice(s.kind, ['image', 'procedural'], path + '.kind');
+    choice(s.kind, ['image', 'procedural', 'video'], path + '.kind');
     strings(s, ['label'], path);
     numbers(s, ['naturalWidth', 'naturalHeight'], path);
     if (Number(s.naturalWidth) <= 0 || Number(s.naturalHeight) <= 0) invalid(path + '.naturalSize');
     if (s.imageDataUrl !== undefined) strings(s, ['imageDataUrl'], path);
+    if (s.videoUrl !== undefined) strings(s, ['videoUrl'], path);
+    if (s.posterDataUrl !== undefined) strings(s, ['posterDataUrl'], path);
+    if (s.videoDurationSec !== undefined) numbers(s, ['videoDurationSec'], path);
+    if (s.videoLoop !== undefined) choice(s.videoLoop, [true, false], path + '.videoLoop');
+    if (s.videoPlaybackRate !== undefined) numbers(s, ['videoPlaybackRate'], path);
+    if (s.videoTrimStartSec !== undefined) numbers(s, ['videoTrimStartSec'], path);
     if (s.proceduralTheme !== undefined) choice(s.proceduralTheme, ['saas-analytics', 'fintech-mobile', 'ai-search', 'commerce-checkout', 'benchmark-before', 'benchmark-after'], path + '.proceduralTheme');
   });
+  if (doc.livingMotion !== undefined) {
+    const lm = fields(doc.livingMotion, 'livingMotion');
+    choice(lm.kind, ['none', 'steam-pour', 'studio-caustics', 'ambient-cinematic'], 'livingMotion.kind');
+    numbers(lm, ['intensity'], 'livingMotion');
+  }
   if (!slides.has(doc.activeSlideId)) invalid('activeSlideId');
   items(doc, 'cameraTrack', (k, path) => {
     numbers(k, ['timeSec', 'zoom', 'focusX', 'focusY', 'rotateXDeg', 'rotateYDeg', 'rotateZDeg'], path);

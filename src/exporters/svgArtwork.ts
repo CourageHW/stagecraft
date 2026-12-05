@@ -238,7 +238,7 @@ function screenDefs(id: string, ink: string, bottom: string) {
 }
 
 export async function slideArt(slide: SlideMedia, width: number, height: number, id: string): Promise<string> {
-  if (slide.kind === 'image') {
+  if (slide.kind === 'image' || slide.kind === 'video') {
     let data = getSlideDataUrl(slide);
     // Nested SVG images may themselves contain resources. Flatten them in image mode first.
     if (/^data:image\/svg\+xml[;,]/i.test(data) && typeof Image !== 'undefined') {

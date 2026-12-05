@@ -1,8 +1,11 @@
 import { createSurface, RasterCache, type PaintContext, type Surface } from './canvas';
+import { isVideoSource } from './livingMotion';
 import type { DeviceLayout, DeviceProjection, Vec3 } from './projection3d';
 import type { DeviceFrameStyle, SceneDocument, SlideMedia, Point2D } from './types';
 
 const textures = new RasterCache<Surface>(18_000_000);
+let liveVideoTexture: Surface | null = null;
+let liveVideoValidKey = '';
 const sources = new WeakMap<object, number>();
 let serial = 0;
 
@@ -134,28 +137,59 @@ function frontPlate(c: PaintContext, doc: SceneDocument, l: DeviceLayout) {
   c.fillRect(0, 0, w, h);
 }
 
-export function getDeviceTexture(doc: SceneDocument, slide: SlideMedia | undefined, source: CanvasImageSource | undefined, l: DeviceLayout) {
+export function getDeviceTexture(
+  doc: SceneDocument,
+  slide: SlideMedia | undefined,
+  source: CanvasImageSource | undefined,
+  l: DeviceLayout,
+  fallbackSource?: CanvasImageSource,
+) {
   if (source && !sources.has(source)) sources.set(source, ++serial);
   const factor = Math.min(
     Math.max(1, (slide?.naturalWidth || l.screenW) / l.screenW),
     4096 / Math.max(l.width, l.height), Math.sqrt(8_000_000 / (l.width * l.height)),
   );
   const width = Math.max(1, Math.round(l.width * factor)), height = Math.max(1, Math.round(l.height * factor));
+  const liveVideo = isVideoSource(source);
   const key = JSON.stringify([doc.deviceFrame, doc.browserUrl, source && sources.get(source), width, height, l.screenW, l.screenH]);
-  const cached = textures.get(key);
-  if (cached) return cached;
-  const texture = createSurface(width, height);
+  if (!liveVideo) {
+    const cached = textures.get(key);
+    if (cached) return cached;
+  }
+  const videoReady = liveVideo && source.readyState >= 2 && source.videoWidth > 0 && source.videoHeight > 0;
+  if (liveVideo && !videoReady && liveVideoTexture && liveVideoValidKey === key) {
+    // Keep the last decoded video frame visible while the decoder seeks.
+    return liveVideoTexture;
+  }
+  let texture: Surface;
+  if (liveVideo) {
+    if (!liveVideoTexture) liveVideoTexture = createSurface(width, height);
+    if (liveVideoTexture.width !== width) liveVideoTexture.width = width;
+    if (liveVideoTexture.height !== height) liveVideoTexture.height = height;
+    texture = liveVideoTexture;
+  } else {
+    texture = createSurface(width, height);
+  }
   const c = texture.getContext('2d');
   if (!c) return texture;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, width, height);
   c.scale(width / l.width, height / l.height);
   frontPlate(c, doc, l);
   c.save();
   c.beginPath(); c.roundRect(l.screenX, l.screenY, l.screenW, l.screenH, l.screenRadius); c.clip();
   c.fillStyle = '#13171c'; c.fillRect(l.screenX, l.screenY, l.screenW, l.screenH);
-  if (source) {
-    const sw = slide?.naturalWidth || l.screenW, sh = slide?.naturalHeight || l.screenH;
+  const drawable = liveVideo ? (videoReady ? source : fallbackSource) : source;
+  if (drawable) {
+    const drawIsVideo = isVideoSource(drawable);
+    const sw = (drawIsVideo ? drawable.videoWidth : 0) || slide?.naturalWidth || l.screenW;
+    const sh = (drawIsVideo ? drawable.videoHeight : 0) || slide?.naturalHeight || l.screenH;
     const scale = Math.max(l.screenW / sw, l.screenH / sh);
-    c.drawImage(source, l.screenX + (l.screenW - sw * scale) / 2, l.screenY + (l.screenH - sh * scale) / 2, sw * scale, sh * scale);
+    c.drawImage(drawable, l.screenX + (l.screenW - sw * scale) / 2, l.screenY + (l.screenH - sh * scale) / 2, sw * scale, sh * scale);
+    if (liveVideo && videoReady) {
+      if (liveVideoValidKey !== key) tones.delete(texture);
+      liveVideoValidKey = key;
+    }
   }
   // Optical depth: the panel sits a hair beneath the cover glass, so its edge falls off softly.
   if (doc.deviceFrame !== 'none') {
@@ -165,7 +199,7 @@ export function getDeviceTexture(doc: SceneDocument, slide: SlideMedia | undefin
   }
   c.restore();
   chrome(c, doc, l);
-  return textures.set(key, texture, width * height);
+  return liveVideo ? texture : textures.set(key, texture, width * height);
 }
 
 const tones = new WeakMap<object, RGB>();

@@ -143,6 +143,7 @@ export function buildPhotoCommercialScene(
           accentColor: '#f59e0b',
         },
       ],
+      livingMotion: { kind: 'steam-pour', intensity: 0.85 },
       watermark: { enabled: false, text: 'Stagecraft' },
     };
   }
@@ -246,6 +247,7 @@ export function buildPhotoCommercialScene(
         accentColor: '#34d399',
       },
     ],
+    livingMotion: { kind: 'studio-caustics', intensity: 0.72 },
     watermark: { enabled: false, text: 'Stagecraft' },
   };
 }

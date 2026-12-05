@@ -13,7 +13,7 @@ export function DropOverlay() {
         <span className="drop-overlay__corner drop-overlay__corner--br" />
         <ImagePlus size={36} strokeWidth={1.4} />
         <strong>Drop to put it on stage</strong>
-        <span className="mono">PNG · JPG · WEBP · SVG — stays in your browser</span>
+        <span className="mono">PNG · JPG · WEBP · MP4 · WEBM — stays in your browser</span>
       </div>
     </div>
   );
